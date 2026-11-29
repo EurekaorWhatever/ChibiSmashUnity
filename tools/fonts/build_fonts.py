@@ -25,7 +25,7 @@ OUT = os.path.join(ROOT, "Assets", "ChibiClash", "Resources", "Fonts")
 # Full Thai and CJK fonts are web content packs (fonts_<script>, ContentPacks.cs): they live under Content/Fonts.
 # Latin and the tiny <Script>Names subsets stay in Resources (the language picker needs them at once).
 PACKED_OUT = os.path.join(ROOT, "Assets", "ChibiClash", "Content", "Fonts")
-PACKED = {"Hans", "Jpan", "Kore", "Thai"}
+PACKED = {"Hans", "Jpan", "Kore"}   # Thai stays in Resources (no names subset; 2026-11-30)
 LOC = os.path.join(ROOT, "Assets", "ChibiClash", "Resources", "Loc")
 
 BASIC = [(0x20, 0x7E), (0xA0, 0xFF), (0x2000, 0x206F), (0x3000, 0x303F), (0xFF00, 0xFFEF)]

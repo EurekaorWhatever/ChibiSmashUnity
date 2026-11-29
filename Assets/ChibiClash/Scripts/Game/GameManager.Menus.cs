@@ -921,16 +921,7 @@ namespace ChibiClash
                 Gui.Rect(new Rect(cap.x, cap.y + 104f, W, 3f), WithA(Gui.Gold, 0.8f));
                 Gui.Display(cap, wipeCaption, 86, Gui.Paper, TextAnchor.MiddleCenter, 0.2f, Gui.P1, 5f);
             }
-            if (matchContent != null && !matchContent.IsDone && t >= 0.45f && t <= 0.55f)
-            {
-                // Content download behind the wipe: bar + percent under the caption.
-                float p = Mathf.Clamp01(matchContent.Progress);
-                var bar = new Rect(W * 0.5f - 220f, H * 0.5f + 70f, 440f, 14f);
-                Gui.Rect(bar, new Color(0f, 0f, 0f, 0.55f));
-                Gui.Rect(new Rect(bar.x, bar.y, bar.width * p, bar.height), Gui.Gold);
-                Gui.Text(new Rect(bar.x, bar.yMax + 6f, bar.width, 28f), Loc.T("content.downloading_fighters", Mathf.FloorToInt(p * 100f)),
-                         18, Gui.Paper, TextAnchor.UpperCenter, false);
-            }
+            // No download bar here (user 2026-11-30): if a fighter is still downloading, the VS screen simply holds.
         }
     }
 }

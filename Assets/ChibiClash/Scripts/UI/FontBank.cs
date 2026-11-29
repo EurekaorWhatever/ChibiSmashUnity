@@ -90,7 +90,11 @@ namespace ChibiClash
                 var full = Peek(script);   // already loaded (the language was CJK earlier): keep using it
                 return full != null ? full : Load(script + "Names");
             }
-            return Load(script);
+            var f = Load(script);
+            // The UI language's full CJK font is a download: until it arrives, draw with the endonym subset so the
+            // language's own name (language window, CONFIRM button) never shows blank (user report 2026-11-30).
+            if (f == null && IsCjk(script)) f = Load(script + "Names");
+            return f;
         }
 
         static Font Peek(string key) => loaded.TryGetValue(key, out var f) ? f : null;
@@ -167,8 +171,10 @@ namespace ChibiClash
             return ext ? "Latn" : null;
         }
 
+        // On WebGL there is no OS font, and Unity's built-in default font has no Greek or Cyrillic: those letters drew
+        // blank (e.g. "русский" in the language window, user report 2026-11-30), so they go to the bundled NotoSans too.
         static bool IsExtendedLatin(char c) =>
-            (c >= 0x0180 && c <= 0x036F) || (c >= 0x0460 && c <= 0x052F) || (c >= 0x1D00 && c <= 0x1EFF) ||
+            (c >= 0x0180 && c <= 0x036F) || (c >= 0x0370 && c <= 0x03FF) || (c >= 0x0400 && c <= 0x052F) || (c >= 0x1D00 && c <= 0x1EFF) ||
             (c >= 0x2C60 && c <= 0x2C7F) || (c >= 0xA720 && c <= 0xA7FF);
 
         /// <summary>Script of one UTF-16 unit ("Han" for shared CJK ideographs / punctuation), null for the base fonts.</summary>

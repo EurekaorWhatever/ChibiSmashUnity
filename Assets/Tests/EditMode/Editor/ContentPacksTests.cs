@@ -27,7 +27,6 @@ namespace ChibiClash.Tests
         [TestCase("Fonts/Hans/NotoSansSC-Regular", "fonts_hans")]
         [TestCase("Fonts/Jpan/NotoSansJP-Regular", "fonts_jpan")]
         [TestCase("Fonts/Kore/NotoSansKR-Regular", "fonts_kore")]
-        [TestCase("Fonts/Thai/NotoSansThai-Regular", "fonts_thai")]
         public void PackOf_MapsKeysToPacks(string key, string pack) => Assert.AreEqual(pack, ContentPacks.PackOf(key));
 
         [TestCase("Stages/Fx/AtmosAtlas")]
@@ -164,9 +163,9 @@ namespace ChibiClash.Tests
         [Test]
         public void NamesFontsAndLatin_StayInResources_FullScriptFontsAreInPacks()
         {
-            foreach (var key in new[] { "Latn", "HansNames", "JpanNames", "KoreNames" })
+            foreach (var key in new[] { "Latn", "Thai", "HansNames", "JpanNames", "KoreNames" })
                 Assert.IsNotNull(Resources.Load<Font>(FontBank.Paths[key]), key + " must load instantly from Resources");
-            foreach (var key in new[] { "Hans", "Jpan", "Kore", "Thai" })
+            foreach (var key in new[] { "Hans", "Jpan", "Kore" })
             {
                 Assert.IsNull(Resources.Load<Font>(FontBank.Paths[key]), key + " must not be in Resources any more");
                 Assert.IsNotNull(ContentPacks.Load<Font>(FontBank.Paths[key]), key + " must be in its content pack");
@@ -178,7 +177,7 @@ namespace ChibiClash.Tests
         public void FontPacks_AreInAllPacks_ButNotInOnlineOrMatchPacks()
         {
             var fonts = ContentPacks.AllFontPacks();
-            CollectionAssert.AreEquivalent(new[] { "fonts_hans", "fonts_jpan", "fonts_kore", "fonts_thai" }, fonts);
+            CollectionAssert.AreEquivalent(new[] { "fonts_hans", "fonts_jpan", "fonts_kore" }, fonts);
             CollectionAssert.IsSubsetOf(fonts, ContentPacks.AllPacks());
             CollectionAssert.IsNotSubsetOf(fonts, ContentPacks.OnlinePacks());
             foreach (var f in fonts) CollectionAssert.DoesNotContain(ContentPacks.MatchPacks("Kaia", "Ren", 3), f);

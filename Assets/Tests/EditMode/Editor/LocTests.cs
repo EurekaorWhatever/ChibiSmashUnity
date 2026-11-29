@@ -166,5 +166,15 @@ namespace ChibiClash.Tests
             Assert.IsNull(Loc.FromCultureName(""));
             Assert.AreEqual("th", Loc.FromSystemLanguage(SystemLanguage.Thai));
         }
-    }
+    
+        [Test]
+        public void CyrillicAndGreek_OnTheWeb_UseTheBundledFont_ElsewhereTheOsFont()
+        {
+            // Web has no OS font and Unity's default font has no Cyrillic: "русский" drew blank (2026-11-30).
+            Assert.AreEqual("Latn", TextScript.Detect("русский", "Latn", true));
+            Assert.AreEqual("Latn", TextScript.Detect("Ελληνικά", "Latn", true));
+            Assert.IsNull(TextScript.Detect("русский", "Latn", false), "PC keeps the OS body / display fonts");
+            Assert.IsNull(TextScript.Detect("English", "Latn", true));
+        }
+}
 }

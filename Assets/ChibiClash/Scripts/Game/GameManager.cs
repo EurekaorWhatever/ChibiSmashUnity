@@ -98,6 +98,10 @@ namespace ChibiClash
             Loc.Use(Save.language.Length > 0 ? Save.language : Loc.DeviceLanguage());
             TakeWebOnboarding();   // web: age + language answered on the loading page (GameManager.WebFirstLaunch.cs)
             FontBank.EnsureLanguageFont();   // saved / chosen language needs a downloadable font (th, zh, ja, ko): fetch it now
+            // Download the fighters, sounds and stages from the very first frame (user 2026-11-30: no "loading the
+            // players" before a match): they arrive while the player answers age / language / name and looks at menus.
+            prefetchStarted = true;
+            StartContentPrefetch();
             // Perf audit P4 #6: every widget is GUI.* (no GUILayout / GUI.Window anywhere), so skip the Layout event pass;
             // halves OnGUI calls per frame. GUI.TextField / FocusControl do not need it (verify text fields in Play Mode).
             useGUILayout = false;

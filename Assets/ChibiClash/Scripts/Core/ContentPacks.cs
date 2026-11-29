@@ -92,10 +92,13 @@ namespace ChibiClash
             return r;
         }
 
-        /// <summary>Scripts whose full font is a pack (Resources keeps Latn and the tiny *Names subsets).</summary>
-        public static readonly string[] FontScripts = { "Hans", "Jpan", "Kore", "Thai" };
+        /// <summary>
+        /// Scripts whose full font is a pack (Resources keeps Latn, Thai and the tiny *Names subsets). Thai moved back to
+        /// Resources 2026-11-30: it has no names subset, so "ไทย" drew blank in the language window until it downloaded.
+        /// </summary>
+        public static readonly string[] FontScripts = { "Hans", "Jpan", "Kore" };
 
-        /// <summary>Pack of a script full font ("Thai" -> "fonts_thai"), null for Latin and the Names subsets (they stay in Resources).</summary>
+        /// <summary>Pack of a script full font ("Hans" -> "fonts_hans"), null for Latin and the Names subsets (they stay in Resources).</summary>
         public static string FontPack(string script)
         {
             foreach (var s in FontScripts)
