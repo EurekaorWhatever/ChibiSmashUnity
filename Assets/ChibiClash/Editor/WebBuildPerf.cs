@@ -80,6 +80,8 @@ namespace ChibiClash.EditorTools
             // Unity's splash screen: its logo texture was 2.67 MB of the base download (2026-11-29 build report) and it
             // holds the first frame for ~2 s. Unity 6 lets every plan turn it off; the page shows our own splash instead.
             p.Set("splashScreen", () => PlayerSettings.SplashScreen.show, v => PlayerSettings.SplashScreen.show = v, false);
+            // show=false alone still shipped the 2.67 MB logo texture (2026-11-29 build 46269583657): turn the logo off too.
+            p.Set("splashUnityLogo", () => PlayerSettings.SplashScreen.showUnityLogo, v => PlayerSettings.SplashScreen.showUnityLogo = v, false);
             if (File.Exists(Path.Combine(TemplateFolder, "index.html")))
                 p.Set("template", () => PlayerSettings.WebGL.template, v => PlayerSettings.WebGL.template = v, Template);
             else

@@ -61,15 +61,21 @@ Other facts from the console of the old build: the server sends no `Content-Enco
 for `WebGL.framework.js.unityweb`, `WebGL.wasm.unityweb` and `WebGL.data.unityweb`. Screenshot of the first screen (age
 question) after start: scratchpad `web/shots/live_cold.png`.
 
-## After numbers (fill in after the new build is live)
+## After numbers (live build 7408819, 2026-11-29)
 
 | Run | First paint | Menu ready | Received before menu | All packs ready | Total received |
 |---|---|---|---|---|---|
-| Cold, no throttle | | | | | |
-| Warm repeat | | | | | |
-| Cold, throttle 1 MB/s + 100 ms | | | | | |
+| Cold, this PC (link ~0.14 MB/s that hour) | 1.4 s | 115.5 s | 15.2 MB | (background) | 15.2 MB at menu |
+| Warm repeat, this PC | 0.3 s | 9.3 s | 0.0 MB | | 0.0 MB |
+| Cold, CI, throttle 1 MB/s + 100 ms | | 23.3 s | 15.2 MB | | |
+| Cold, CI, no throttle | | 8.6 s | | 10.1 s | 93.9 MB |
+
+- Download before the menu: 100.4 MB -> 15.2 MB (6.6x less).
+- This PC's line was ~0.3 MB/s for the "before" run and ~0.14 MB/s for the "after" run, so compare bytes and the CI
+  1 MB/s run, not the raw seconds of the two local runs. At 1 MB/s the old 100.4 MB alone takes ~100 s to download.
+- First-time visitors see the HTML age screen at once (screenshot `web/shots/live_after.png` in the session scratchpad).
 
 ## Status
 
-Written so far: this page. Waiting for approval to add `tools/web/smoke_load.mjs`, `Assets/ChibiClash/Scripts/Game/WebSelfTest.cs`
-(plus its EditMode test) and the `web-build.yml` changes; drafts are in the session scratchpad.
+Done: tools/web/smoke_load.mjs, WebSelfTest.cs (+ tests), web-build.yml smoke gate. Every deploy now waits for menu
+ready, all packs ready and `[SelfTest] PASS` in headless Chrome.
