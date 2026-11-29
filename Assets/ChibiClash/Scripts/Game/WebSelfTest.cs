@@ -103,8 +103,21 @@ namespace ChibiClash
             });
             await Step("name-server-stats", async () =>
             {
-                var r = await new ChibiNameRegistry().StatsAsync();   // never throws: failure comes back as ServiceUnavailable
-                if (r.Status == ChibiNameStatus.ServiceUnavailable) throw new Exception("name server unavailable");
+                // never throws: failure comes back as ServiceUnavailable. Up to 3 tries (2 s, 4 s apart), like a player
+                // retrying: one transient Cloud Code hiccup from the CI runner must not block a deploy (2026-11-29 run).
+                ChibiNameReply r = default;
+                for (int attempt = 0; attempt < 3; attempt++)
+                {
+                    if (attempt > 0)
+                    {
+                        float until = Time.realtimeSinceStartup + 2f * attempt;
+                        while (Time.realtimeSinceStartup < until) await Task.Yield();
+                    }
+                    r = await new ChibiNameRegistry().StatsAsync();
+                    if (r.Status != ChibiNameStatus.ServiceUnavailable) break;
+                    Debug.Log("[SelfTest] name-server-stats attempt " + (attempt + 1) + " unavailable");
+                }
+                if (r.Status == ChibiNameStatus.ServiceUnavailable) throw new Exception("name server unavailable after 3 tries");
             });
             await Step("lobby-query", async () =>
             {

@@ -193,7 +193,7 @@ jobs:
             --out "$RUNNER_TEMP/throttled.json" --wait-for '\[Startup\] menu ready'
 
       - name: Report build sizes
-        if: steps.lic.outputs.have == 'true'
+        if: always() && steps.lic.outputs.have == 'true' && steps.site.outputs.dir != ''
         run: |
           dir="${{ steps.site.outputs.dir }}"
           b=$(du -sb "$dir/Build" 2>/dev/null | cut -f1); c=$(du -sb "$dir/Content" 2>/dev/null | cut -f1)
