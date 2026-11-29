@@ -77,6 +77,9 @@ namespace ChibiClash.EditorTools
             p.Set("il2cppCodeGeneration", () => PlayerSettings.GetIl2CppCodeGeneration(NamedBuildTarget.WebGL),
                 v => PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.WebGL, v), CodeGeneration);
             p.SetCodeOptimization(CodeOptimization);
+            // Unity's splash screen: its logo texture was 2.67 MB of the base download (2026-11-29 build report) and it
+            // holds the first frame for ~2 s. Unity 6 lets every plan turn it off; the page shows our own splash instead.
+            p.Set("splashScreen", () => PlayerSettings.SplashScreen.show, v => PlayerSettings.SplashScreen.show = v, false);
             if (File.Exists(Path.Combine(TemplateFolder, "index.html")))
                 p.Set("template", () => PlayerSettings.WebGL.template, v => PlayerSettings.WebGL.template = v, Template);
             else
