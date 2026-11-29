@@ -199,6 +199,13 @@ jobs:
           b=$(du -sb "$dir/Build" 2>/dev/null | cut -f1); c=$(du -sb "$dir/Content" 2>/dev/null | cut -f1)
           echo "::notice title=Web build size::Build/* $(( ${b:-0} / 1048576 )) MB, Content/** $(( ${c:-0} / 1048576 )) MB"
           for f in "$dir"/Build/*; do echo "::notice title=Build file::$(basename "$f") $(( $(stat -c %s "$f") / 1024 )) KB"; done
+          # build-info.txt is public anyway (it ships next to index.html); one annotation each, newlines as %0A.
+          if [ -f "$dir/build-info.txt" ]; then
+            big=$(sed -n '/^largest assets in the build/,/^[^ ]/p' "$dir/build-info.txt" | head -n 27 | sed ':a;N;$!ba;s/\n/%0A/g')
+            mods=$(sed -n '/^engine modules kept/,/^[^ ]/p' "$dir/build-info.txt" | head -n 40 | sed ':a;N;$!ba;s/\n/%0A/g')
+            [ -n "$big" ] && echo "::notice title=Largest assets in the base build::$big"
+            [ -n "$mods" ] && echo "::notice title=Engine modules kept::$mods"
+          fi
 
       - uses: actions/upload-pages-artifact@v3
         if: steps.lic.outputs.have == 'true' && github.ref == 'refs/heads/main'
