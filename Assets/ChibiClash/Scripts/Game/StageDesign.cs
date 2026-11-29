@@ -18,7 +18,7 @@ namespace ChibiClash
     public sealed class ChibiDesignStage : MonoBehaviour
     {
         /// <summary>Resource folder per design stage (index - 3).</summary>
-        static readonly string[] Ids = { "Mountain", "Plain", "Volcano", "BirdLair", "Ocean" };
+        static readonly string[] Ids = ContentPacks.StageIds;
         /// <summary>Art name of each sim platform (ChibiStageTable order), per design stage. MAIN is the solid main stage.</summary>
         static readonly string[][] PlatNames =
         {
@@ -148,7 +148,7 @@ namespace ChibiClash
 
         static SpriteRenderer Sprite(Transform root, string path, int order)
         {
-            var sp = Resources.Load<Sprite>(path);
+            var sp = ContentPacks.Load<Sprite>(path);   // null until the stage pack is loaded: the layer is simply skipped
             if (sp == null) return null;
             var go = new GameObject(path.Substring(path.LastIndexOf('/') + 1));
             go.transform.SetParent(root, false);

@@ -98,7 +98,11 @@ namespace ChibiClash.Netcode
         {
             get
             {
-                if (_inst != null) return _inst;
+                if (_inst != null)
+                {
+                    if (!_sfxMerged && ContentPacks.IsReady(ContentPacks.SfxPack)) RebuildLibrary();   // the fight sounds arrived
+                    return _inst;
+                }
                 if (!Application.isPlaying) return null;
                 var go = new GameObject("ChibiAudio");
                 DontDestroyOnLoad(go);
@@ -318,13 +322,25 @@ namespace ChibiClash.Netcode
             }
         }
 
+        /// <summary>The fight-sound pack (Content/Audio/Sfx) is merged into <see cref="_clips"/>; before that only the UI sounds exist.</summary>
+        static bool _sfxMerged;
+
         static void LoadLibrary()
         {
             if (_clips != null) return;
+            RebuildLibrary();
+        }
+
+        /// <summary>Builds the clip table: the UI sounds (always in the base build) plus the fight sounds once their pack is loaded.</summary>
+        static void RebuildLibrary()
+        {
             var table = Resources.Load<TextAsset>("Audio/sfx_meta");
             _meta = SfxMetaTable.Parse(table != null ? table.text : null);
             var groups = new Dictionary<string, List<AudioClip>>();
-            foreach (var clip in Resources.LoadAll<AudioClip>("Audio/Sfx"))
+            _sfxMerged = ContentPacks.IsReady(ContentPacks.SfxPack);
+            var all = new List<AudioClip>(Resources.LoadAll<AudioClip>("Audio/Ui"));
+            if (_sfxMerged) all.AddRange(ContentPacks.LoadAll<AudioClip>("Audio/Sfx"));
+            foreach (var clip in all)
             {
                 string id = VariantId(clip.name);
                 if (!groups.TryGetValue(id, out var list)) groups[id] = list = new List<AudioClip>();
@@ -336,7 +352,7 @@ namespace ChibiClash.Netcode
                 kv.Value.Sort((x, y) => string.CompareOrdinal(x.name, y.name));
                 _clips[kv.Key] = kv.Value.ToArray();
             }
-            if (_clips.Count == 0) Debug.LogWarning("ChibiAudio: no clips under Resources/Audio/Sfx (run tools/audio/gen_sfx.py)");
+            if (_sfxMerged && _clips.Count == 0) Debug.LogWarning("ChibiAudio: no clips under Content/Audio/Sfx (run tools/audio/gen_sfx.py)");
         }
 
         /// <summary>"kaia_swish_03" -> "kaia_swish"; names without a two-digit suffix (loops) are their own id.</summary>

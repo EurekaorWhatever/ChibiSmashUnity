@@ -11,7 +11,8 @@ name: web-build
 
 on:
   push:
-    branches: [main]
+    # web-test/** branches build and run the smoke test but never deploy (the deploy job is main-only).
+    branches: [main, "web-test/**"]
     paths-ignore:
       - "docs/**"
       - "design/**"
@@ -27,8 +28,9 @@ permissions:
   id-token: write
 
 # One deploy at a time; a newer push replaces a queued older build so the site ends on the latest main.
+# A test-branch build uses its own group so it can never cancel a main deploy.
 concurrency:
-  group: pages
+  group: ${{ github.ref == 'refs/heads/main' && 'pages' || format('web-test-{0}', github.ref) }}
   cancel-in-progress: true
 
 jobs:
@@ -170,14 +172,42 @@ jobs:
           echo "Site folder: $dir"; du -sh "$dir"; ls -la "$dir"
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-pages-artifact@v3
+      # Smoke test of the built site (headless Chrome, SwiftShader is slow: generous timeout). A failure fails the job,
+      # so upload and deploy never run and the live site stays as it was. Annotations are public; the log needs a sign-in.
+      - uses: actions/setup-node@v4
         if: steps.lic.outputs.have == 'true'
+        with:
+          node-version: 22
+
+      - name: Smoke test (self-test, content packs, online services)
+        if: steps.lic.outputs.have == 'true'
+        run: |
+          node tools/web/smoke_load.mjs --dir "${{ steps.site.outputs.dir }}" --query selftest=1 --timeout 600 --gh --quiet \
+            --screenshot "$RUNNER_TEMP/smoke.png" --out "$RUNNER_TEMP/smoke.json" \
+            --wait-for '\[Startup\] menu ready' --wait-for '\[ContentPacks\] all packs ready' --wait-for '\[SelfTest\] PASS'
+
+      - name: First-visit measurement (1 MB/s, 100 ms latency)
+        if: steps.lic.outputs.have == 'true'
+        run: |
+          node tools/web/smoke_load.mjs --dir "${{ steps.site.outputs.dir }}" --throttle 1 --latency 100 --timeout 600 --gh --quiet \
+            --out "$RUNNER_TEMP/throttled.json" --wait-for '\[Startup\] menu ready'
+
+      - name: Report build sizes
+        if: steps.lic.outputs.have == 'true'
+        run: |
+          dir="${{ steps.site.outputs.dir }}"
+          b=$(du -sb "$dir/Build" 2>/dev/null | cut -f1); c=$(du -sb "$dir/Content" 2>/dev/null | cut -f1)
+          echo "::notice title=Web build size::Build/* $(( ${b:-0} / 1048576 )) MB, Content/** $(( ${c:-0} / 1048576 )) MB"
+          for f in "$dir"/Build/*; do echo "::notice title=Build file::$(basename "$f") $(( $(stat -c %s "$f") / 1024 )) KB"; done
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.lic.outputs.have == 'true' && github.ref == 'refs/heads/main'
         with:
           path: ${{ steps.site.outputs.dir }}
 
   deploy:
     needs: build
-    if: needs.build.outputs.built == 'true'
+    if: github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.build.outputs.built == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

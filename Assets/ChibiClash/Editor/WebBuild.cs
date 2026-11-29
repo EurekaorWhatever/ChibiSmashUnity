@@ -12,9 +12,11 @@ namespace ChibiClash.EditorTools
     /// Used by .github/workflows/web-build.yml through game-ci (buildMethod), and from the menu for a local build.
     /// </summary>
     /// <remarks>
-    /// GitHub Pages cannot send the Content-Encoding headers that Unity's default Brotli build needs. So this build uses
-    /// Gzip with the decompression fallback, which the loader unpacks itself in any browser. These two settings are
-    /// applied only while building and restored afterwards, so ProjectSettings/ProjectSettings.asset is left untouched.
+    /// GitHub Pages cannot send Content-Encoding headers for pre-compressed files, so this build uses Brotli with the
+    /// decompression fallback, which the loader unpacks itself in any browser. That and the other web load-time
+    /// settings (hashed file names, Wasm 2023, Medium stripping, the ChibiClash page template) live in
+    /// <see cref="WebBuildPerf"/>: applied only while building and restored afterwards, so
+    /// ProjectSettings/ProjectSettings.asset is left untouched.
     /// Scenes are the enabled entries of the Build Settings (EditorBuildSettings), the same list a normal build uses.
     /// </remarks>
     public static class WebBuild
@@ -68,8 +70,7 @@ namespace ChibiClash.EditorTools
         static void Build(string output, bool exitOnFinish)
         {
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
-            var oldCompression = PlayerSettings.WebGL.compressionFormat;
-            bool oldFallback = PlayerSettings.WebGL.decompressionFallback;
+            WebBuildPerf perf = null;   // web load-time settings, restored in finally (WebBuildPerf.cs)
             bool ok = false;
             var info = new System.Text.StringBuilder();
             info.AppendLine("built: " + DateTime.UtcNow.ToString("u") + ", Unity " + Application.unityVersion);
@@ -77,8 +78,8 @@ namespace ChibiClash.EditorTools
             try
             {
                 if (OnCiRunner()) info.AppendLine(CrunchGameTexturesForWeb());   // CI copy only, see CrunchGameTexturesForWeb
-                PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
-                PlayerSettings.WebGL.decompressionFallback = true;
+                if (OnCiRunner()) info.AppendLine(ContentBuild.CrunchContentForWeb());   // same recipe for Assets/ChibiClash/Content (content packs)
+                perf = WebBuildPerf.Apply(info);   // Brotli, hashed names, Wasm 2023, stripping, page template (docs/web-loading-perf.md)
                 Directory.CreateDirectory(output);
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
@@ -92,8 +93,10 @@ namespace ChibiClash.EditorTools
                           (report.summary.totalSize / (1024 * 1024)) + " MB -> " + output);
                 if (ok) File.WriteAllText(Path.Combine(output, ".nojekyll"), "");   // serve files starting with '_' as-is
                 if (ok) SetPageTitle(output);
+                if (ok) info.AppendLine(ContentBuild.BuildForWebBuild(output));   // content packs next to index.html (ContentBuild.cs)
                 // Public build diagnostics next to index.html (the Actions log needs a GitHub sign-in to read).
                 info.AppendLine("result: " + report.summary.result + ", " + (report.summary.totalSize / (1024 * 1024)) + " MB");
+                if (ok) info.Append(WebBuildPerf.Report(report, output));   // Build/ file sizes, kept engine modules, largest assets
                 if (ok) File.WriteAllText(Path.Combine(output, "build-info.txt"), info.ToString());
             }
             catch (Exception e)
@@ -102,8 +105,7 @@ namespace ChibiClash.EditorTools
             }
             finally
             {
-                PlayerSettings.WebGL.compressionFormat = oldCompression;      // leave the project settings as they were
-                PlayerSettings.WebGL.decompressionFallback = oldFallback;
+                perf?.Restore();      // leave the project settings as they were
             }
             if (exitOnFinish) EditorApplication.Exit(ok ? 0 : 1);
         }

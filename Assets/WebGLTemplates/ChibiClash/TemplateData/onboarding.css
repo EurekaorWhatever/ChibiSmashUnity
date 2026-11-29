@@ -1,0 +1,100 @@
+/* Chibi Clash web first launch: age + language screens over the loading page (docs/web-onboarding.md).
+   Same layout, sizes and wording as the game's own windows (GameManager.Online.cs AgeDialog,
+   GameManager.Language.cs LanguageDialog, Gui.cs Box / Button / Display) on the game's 1280-wide canvas.
+   Shape colours are the ones the WebGL build shows (the palette after the build's colour-space step),
+   text colours are the palette itself, so the hand-over to the game has no colour jump. */
+.cob{position:fixed;left:0;top:0;width:100%;height:100%;z-index:2147483000;overflow:hidden;background:#475C78;color:#F5F2EC;
+  font:700 13px/1.25 Arial,"Helvetica Neue",Helvetica,"Liberation Sans","Noto Sans",sans-serif;
+  -webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+  -webkit-text-size-adjust:100%;text-size-adjust:100%;transition:opacity .35s ease}
+.cob *{box-sizing:border-box}
+.cob.cob-out{opacity:0;pointer-events:none}
+.cob:lang(th),.cob [lang=th]{font-family:Arial,"Leelawadee UI",Leelawadee,Tahoma,Thonburi,"Noto Sans Thai",sans-serif}
+.cob:lang(zh),.cob [lang=zh]{font-family:Arial,"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Noto Sans SC",sans-serif}
+.cob:lang(ja),.cob [lang=ja]{font-family:Arial,"Yu Gothic UI","Yu Gothic",Meiryo,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans CJK JP","Noto Sans JP",sans-serif}
+.cob:lang(ko),.cob [lang=ko]{font-family:Arial,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans CJK KR","Noto Sans KR",sans-serif}
+.cob-bg{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+.cob-stage{position:absolute;left:0;top:0;transform-origin:0 0}
+/* Display type: heavy, slanted 0.2 like an italic, hard offset shadow (Gui.Display) */
+.cob-d{display:inline-block;transform:skewX(-11.31deg);white-space:nowrap}
+.cob-logo{position:absolute;left:40px;top:22px;height:70px;display:flex;align-items:center;font-size:60px;line-height:1}
+.cob-l1{color:#EF344D;text-shadow:3.6px 3.6px 0 #070D1A}
+.cob-l2{margin-left:10.8px;color:#F5F2EC;text-shadow:3.6px 3.6px 0 #168FEA}
+.cob-cap{position:absolute;left:46px;top:90px;height:22px;line-height:22px;font-size:14px;color:#F6C74C;white-space:nowrap}
+/* Gui.Box: dark panel, steel frame, hard drop shadow, accent top edge and slanted tab */
+.cob-panel{--acc:#53C5F6;position:absolute;width:660px;padding-bottom:8px;text-align:center;
+  background:rgba(66,85,111,.93);border:1px solid rgba(112,132,158,.9);box-shadow:5px 5px 0 rgba(0,0,0,.33)}
+.cob-panel:before{content:"";position:absolute;left:-1px;right:-1px;top:-1px;height:3px;background:var(--acc)}
+.cob-panel:after{content:"";position:absolute;left:11px;top:-6px;width:54px;height:6px;background:var(--acc);transform:skewX(-30.96deg)}
+.cob-langp{width:720px;padding-bottom:20px}
+.cob-errp{--acc:#F87D95;padding:22px 30px 26px}
+.cob-title{margin-top:14px;height:44px;line-height:44px;font-size:36px;overflow:visible;white-space:nowrap}
+.cob-title .cob-d{text-shadow:2.2px 2.2px 0 #070D1A}
+.cob-langp .cob-title{margin-top:12px;font-size:34px}
+.cob-readyp .cob-title{margin-top:26px;font-size:30px}
+.cob-body{margin:4px 30px 0;min-height:40px;font-size:13px;font-weight:400;color:#9AA6BC;text-shadow:1.5px 1.5px 0 rgba(0,0,0,.6)}
+.cob-langp .cob-body{margin-top:-2px;min-height:22px}
+.cob-field{display:block;margin:0;padding:0;border:1px solid #C5C6C9;border-radius:3px;background:#2C394D;color:#fff;
+  font:400 20px/normal inherit;font-family:inherit;caret-color:#fff;outline:none;-webkit-user-select:text;user-select:text;
+  -webkit-appearance:none;appearance:none}
+.cob-field:focus{border-color:#fff}
+.cob-age{margin:4px auto 0;width:180px;height:56px;font-size:30px;text-align:center}
+.cob-err{margin:6px 30px 0;min-height:24px;line-height:24px;font-size:14px;color:#EF344D;text-shadow:1.5px 1.5px 0 rgba(0,0,0,.6)}
+.cob-hint{margin-top:6px;height:22px;line-height:22px;font-size:12px;color:#9AA6BC;text-shadow:1.5px 1.5px 0 rgba(0,0,0,.6)}
+/* Gui.Button: slanted, navy fill, accent stripe and frame; hover tints to the accent; gold pulse on keyboard focus */
+.cob-btn{--k:-10.5deg;position:relative;display:block;margin:18px auto 0;width:260px;height:54px;padding:0 24px;border:0;background:none;
+  color:#F5F2EC;font:inherit;font-size:20px;cursor:pointer;outline:none;white-space:nowrap;text-shadow:1.5px 1.5px 0 rgba(0,0,0,.6)}
+.cob-btn>i{position:absolute;left:0;top:0;width:100%;height:100%;transform:skewX(var(--k));background:#516884;
+  border:1px solid rgba(248,125,149,.5);box-shadow:3px 3px 0 rgba(0,0,0,.45)}
+.cob-btn>i:before{content:"";position:absolute;left:-1px;top:-1px;bottom:-1px;width:4px;background:#F87D95}
+.cob-btn>span{position:relative}
+.cob-btn:hover>i{background:#BD819A;border:2px solid #F5F2EC}
+.cob-btn:hover>i:before{background:#F5F2EC;left:-2px;top:-2px;bottom:-2px}
+.cob-btn:active>i{transform:skewX(var(--k)) scale(.97);box-shadow:none}
+.cob-btn:focus-visible>i{outline:2px solid #FBE594;outline-offset:3px;animation:cob-pulse .8s ease-in-out infinite alternate}
+.cob-btn:disabled{cursor:default;color:rgba(154,166,188,.8)}
+.cob-btn:disabled>i{background:#6C7583;border-color:rgba(204,211,223,.25);box-shadow:none}
+.cob-btn:disabled>i:before{display:none}
+.cob-ok{--k:-11.31deg;width:auto;min-width:300px;height:50px;margin-top:14px;font-size:18px}
+@keyframes cob-pulse{from{outline-color:rgba(251,229,148,.45)}to{outline-color:#FBE594}}
+/* LANGUAGE window: search box with a magnifier, list of native names, scroll bar */
+.cob-search{position:relative;margin:6px 30px 0;height:42px}
+.cob-search .cob-field{width:100%;height:100%;padding:0 10px 0 44px;text-align:left}
+.cob-search .cob-field::placeholder{color:rgba(154,166,188,.75);font-size:15px;opacity:1}
+.cob-search svg{position:absolute;left:12px;top:11px;width:21px;height:21px;pointer-events:none}
+.cob-list{position:relative;margin:10px 30px 0;height:266px;overflow-y:auto;overflow-x:hidden;text-align:left;
+  background:rgba(46,64,90,.6);scrollbar-width:thin;scrollbar-color:#FBE594 rgba(112,132,158,.8);overscroll-behavior:contain}
+.cob-list::-webkit-scrollbar{width:8px}
+.cob-list::-webkit-scrollbar-track{background:rgba(112,132,158,.8);border:1px solid rgba(46,64,90,.6)}
+.cob-list::-webkit-scrollbar-thumb{background:#FBE594;border:1px solid rgba(46,64,90,.6)}
+.cob-row{position:relative;width:calc(100% - 14px);height:36px;margin-bottom:2px;padding:0 16px;line-height:36px;font-size:18px;color:#F5F2EC;
+  cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cob-row:hover{background:#70849E}
+.cob-row.sel{background:#53C5F6}
+.cob-row.sel:before{content:"";position:absolute;left:0;top:0;width:5px;height:100%;background:#FBE594}
+.cob-none{height:100%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:400;color:#9AA6BC;text-align:center}
+/* Getting ready: the loading screen's slanted bar (GameManager.Menus.cs LoadBar) */
+.cob-bar{position:relative;margin:24px 44px 34px;height:22px}
+.cob-bar>i{position:absolute;top:0;height:100%;transform:skewX(-30.96deg)}
+.cob-track{left:0;width:100%;background:#70849E;box-shadow:4px 4px 0 rgba(0,0,0,.5)}
+.cob-fill{left:0;width:0;background:#F87D95 repeating-linear-gradient(-45deg,rgba(255,255,255,.16) 0 4px,transparent 4px 12px);
+  background-size:17px 17px;animation:cob-hatch 1s linear infinite;transition:width .25s ease-out}
+.cob-cap2{width:8px;margin-left:-8px;top:-4px!important;height:30px!important;background:#53C5F6;transition:left .25s ease-out}
+.cob-ticks{left:0;width:100%;background:repeating-linear-gradient(90deg,transparent 0 calc(5% - 2px),rgba(71,92,120,.75) calc(5% - 2px) 5%);
+  border:1px solid rgba(255,255,255,.25)}
+@keyframes cob-hatch{to{background-position:-17px 0}}
+.cob-msg{font-size:16px;line-height:1.4;color:#F5F2EC;text-shadow:1.5px 1.5px 0 rgba(0,0,0,.6);-webkit-user-select:text;user-select:text}
+.cob-errp .cob-btn{margin-top:20px}
+/* Phones and small windows: the game's canvas would be too small to read, so the screens use the whole window */
+.cob-phone .cob-stage{position:relative;width:100%;min-height:100%;height:auto;transform:none;padding:14px 14px 24px;overflow:visible}
+.cob-phone{overflow-y:auto;-webkit-overflow-scrolling:touch}
+.cob-phone .cob-logo{position:relative;left:6px;top:0;height:52px;font-size:42px}
+.cob-phone .cob-cap{position:relative;left:9px;top:0}
+.cob-phone .cob-panel{position:relative;left:auto!important;top:auto!important;width:auto;max-width:560px;margin:26px auto 0}
+.cob-phone .cob-body,.cob-phone .cob-hint{font-size:14px}
+.cob-phone .cob-hint{height:auto;line-height:1.3;margin:10px 20px 4px}
+.cob-phone .cob-title{font-size:30px}
+.cob-phone .cob-list{height:min(306px,calc(100vh - 330px));min-height:176px}
+.cob-phone .cob-row{height:42px;line-height:42px}
+.cob-phone .cob-search,.cob-phone .cob-list{margin-left:16px;margin-right:16px}
+@media (prefers-reduced-motion:reduce){.cob,.cob *{transition:none!important;animation:none!important}}

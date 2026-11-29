@@ -431,12 +431,15 @@ namespace ChibiClash
             float cw = (a.width - qw - 30f - 44f) / 3f;
             float ch = Mathf.Min(a.height - 16f, 430f);
 
-            bool soloLocked = !net;
-            if (ModeCard(0, new Rect(a.x, a.y + 8f, cw, ch), Loc.T("online.solo_card"), soloLocked ? Loc.T("play.no_internet_tag") : Loc.T("play.solo_1v1_tag"),
+            bool contentOk = OnlineContentReady;
+            if (!contentOk) NeedOnlineContent();   // the fighters and stages must be here before a lockstep start
+            bool soloLocked = !net || !contentOk;
+            if (ModeCard(0, new Rect(a.x, a.y + 8f, cw, ch), Loc.T("online.solo_card"), !net ? Loc.T("play.no_internet_tag") : Loc.T("play.solo_1v1_tag"),
                          Loc.T("online.solo_desc"),
-                         Gui.Gold, soloLocked ? Loc.T("play.locked") : Loc.T("online.quick_match"), soloLocked))
+                         Gui.Gold, !net ? Loc.T("play.locked") : !contentOk ? OnlineContentLabel : Loc.T("online.quick_match"), soloLocked))
             {
-                if (soloLocked) Deny(NoInternetMsg);
+                if (!net) Deny(NoInternetMsg);
+                else if (!contentOk) Deny(OnlineContentLabel);
                 else StartQuickMatch();
             }
             if (ModeCard(1, new Rect(a.x + cw + 22f, a.y + 8f, cw, ch), Loc.T("play.team_card"), Loc.T("play.team_tag"),
@@ -917,6 +920,16 @@ namespace ChibiClash
                 var cap = new Rect(slab.x + over + 40f, H * 0.5f - 60f, W, 120f);
                 Gui.Rect(new Rect(cap.x, cap.y + 104f, W, 3f), WithA(Gui.Gold, 0.8f));
                 Gui.Display(cap, wipeCaption, 86, Gui.Paper, TextAnchor.MiddleCenter, 0.2f, Gui.P1, 5f);
+            }
+            if (matchContent != null && !matchContent.IsDone && t >= 0.45f && t <= 0.55f)
+            {
+                // Content download behind the wipe: bar + percent under the caption.
+                float p = Mathf.Clamp01(matchContent.Progress);
+                var bar = new Rect(W * 0.5f - 220f, H * 0.5f + 70f, 440f, 14f);
+                Gui.Rect(bar, new Color(0f, 0f, 0f, 0.55f));
+                Gui.Rect(new Rect(bar.x, bar.y, bar.width * p, bar.height), Gui.Gold);
+                Gui.Text(new Rect(bar.x, bar.yMax + 6f, bar.width, 28f), Loc.T("content.downloading_fighters", Mathf.FloorToInt(p * 100f)),
+                         18, Gui.Paper, TextAnchor.UpperCenter, false);
             }
         }
     }

@@ -66,6 +66,12 @@ namespace ChibiClash
         string wipeCaption;
         /// <summary>Behind-the-wipe preload of the next offline match (null when none is running).</summary>
         MatchAssetLoader matchLoad;
+        /// <summary>Content packs (both fighters, the stage, the sounds) a local match waits for behind the wipe; null when none.</summary>
+        ContentOp matchContent;
+        /// <summary>Every pack an online match needs (all fighters, all stages, the sounds); fetched before any online entry point works.</summary>
+        static readonly string[] OnlineContentPacks = ContentPacks.OnlinePacks();
+        ContentOp onlineContent;
+        bool prefetchStarted;
 
         // arcade ladder: all five characters, one each, in a random order
         const int ArcadeRounds = 5;
@@ -90,6 +96,8 @@ namespace ChibiClash
             Bindings.Data = Save;
             // UI language (per device): the saved choice, else the device's own language until the player picks one.
             Loc.Use(Save.language.Length > 0 ? Save.language : Loc.DeviceLanguage());
+            TakeWebOnboarding();   // web: age + language answered on the loading page (GameManager.WebFirstLaunch.cs)
+            FontBank.EnsureLanguageFont();   // saved / chosen language needs a downloadable font (th, zh, ja, ko): fetch it now
             // Perf audit P4 #6: every widget is GUI.* (no GUILayout / GUI.Window anywhere), so skip the Layout event pass;
             // halves OnGUI calls per frame. GUI.TextField / FocusControl do not need it (verify text fields in Play Mode).
             useGUILayout = false;
@@ -497,7 +505,42 @@ namespace ChibiClash
             GUIUtility.keyboardControl = 0;   // a text field of the previous page must not keep the keyboard
             if (p != Page.Settings) listening = false;
             if (p == Page.Select) EnterSelect();
+            if (p == Page.Home && !prefetchStarted) { prefetchStarted = true; StartContentPrefetch(); }
+            if (p == Page.PlayStyle || p == Page.Rooms || p == Page.Room || p == Page.QuickMatch) NeedOnlineContent();
         }
+
+        // ---------------------------------------------------------------- content packs (web download on demand)
+
+        /// <summary>
+        /// Background download once the menu is up: the player's last fighter first, then the fight sounds, the other
+        /// fighters, the stages and (camera on) the pose model. Foreground waits (match, online) go first automatically.
+        /// </summary>
+        void StartContentPrefetch()
+        {
+            var order = new List<string>();
+            if (FontBank.LanguageFontPack != null) order.Add(FontBank.LanguageFontPack);   // the UI language font first
+            var last = Save.lastFighter >= 0 && Save.lastFighter < CharacterRoster.All.Length ? CharacterRoster.All[Save.lastFighter].Id : null;
+            if (last != null) order.Add(ContentPacks.AnimPack(last));
+            order.Add(ContentPacks.SfxPack);
+            foreach (var c in CharacterRoster.All) order.Add(ContentPacks.AnimPack(c.Id));
+            order.AddRange(ContentPacks.AllStagePacks());
+            order.AddRange(ContentPacks.AllFontPacks());   // the other languages fonts (tiny; a language picked later is Ensured at once)
+            order.Add(ContentPacks.PosePack);   // last: only the camera needs it, but the 'all packs ready' log waits for every pack
+            ContentPacks.Prefetch(order);
+        }
+
+        /// <summary>True when every pack an online match needs is loaded (always in the editor).</summary>
+        bool OnlineContentReady => ContentPacks.AreReady(OnlineContentPacks);
+
+        /// <summary>Starts (or restarts after a failure) the foreground download of the online packs.</summary>
+        void NeedOnlineContent()
+        {
+            if (OnlineContentReady) return;
+            if (onlineContent == null || (onlineContent.IsDone && onlineContent.Failed)) onlineContent = ContentPacks.Ensure(OnlineContentPacks);
+        }
+
+        /// <summary>"Downloading fighters NN%" for the online buttons.</summary>
+        string OnlineContentLabel => Loc.T("content.downloading_fighters", Mathf.Clamp(Mathf.FloorToInt(ContentPacks.ProgressOf(OnlineContentPacks) * 100f), 0, 99));
 
         void OpenExitPrompt()
         {
@@ -537,6 +580,7 @@ namespace ChibiClash
                 // Hold the wipe fully covered (t = 0.5) while the preparation runs, one budgeted slice per frame. The
                 // action waits for the next frame so that frame does not pay the last slice and the match build together.
                 if (wipePrepare()) wipePrepare = null;
+                if (wipeStart < 0f) return;   // the preparation cancelled the wipe (a download failed)
                 wipeStart = Time.unscaledTime - 0.5f * WipeTime;
                 return;
             }
@@ -560,6 +604,7 @@ namespace ChibiClash
             wipeAction = null;
             wipePrepare = null;
             matchLoad = null;
+            matchContent = null;
         }
 
         // ---------------------------------------------------------------- flow
@@ -598,12 +643,32 @@ namespace ChibiClash
         /// </summary>
         bool PrepareMatch()
         {
-            if (matchLoad == null)
+            if (matchLoad == null && matchContent == null)
             {
                 TearDownMatch();
                 ChibiMatch.ReleaseUnusedSheets(pending.cls[0], pending.cls[1]);
+                // The art is downloaded on demand (web): wait for both fighters, the stage and the sounds first.
+                List<string> extra = null;
+                for (int i = 2; i < Mathf.Clamp(pending.players, 2, 4); i++)
+                    (extra ?? (extra = new List<string>())).Add(CharacterRoster.Of(pending.cls[i]).Id);
+                matchContent = ContentPacks.Ensure(ContentPacks.MatchPacks(CharacterRoster.Of(pending.cls[0]).Id,
+                                                   CharacterRoster.Of(pending.cls[1]).Id, pending.stage, extra));
+                return false;
+            }
+            if (matchContent != null)
+            {
+                if (!matchContent.IsDone) return false;
+                bool failed = matchContent.Failed;
+                matchContent = null;
+                if (failed)
+                {
+                    CancelWipe();
+                    Toast(Loc.T("content.download_failed"));
+                    UiSound.Error();
+                    return true;
+                }
                 matchLoad = new MatchAssetLoader(pending.cls[0], pending.cls[1]);
-                return false;   // this frame paid the teardown; loading starts next frame
+                return false;
             }
             if (!matchLoad.Step(MatchAssetLoader.WipeFrameBudget)) return false;
             matchLoad = null;
@@ -934,6 +999,23 @@ namespace ChibiClash
             loadSteps.Clear();
             loadSteps.Add(new LoadStep { label = Loc.T("loading.interface"), run = () => { GuiArt.WarmUp(); return 1f; } });
             loadSteps.Add(new LoadStep { label = Loc.T("loading.typefaces"), run = () => { Gui.WarmUpFonts(); return 1f; } });
+            if (FontBank.LanguageFontPack != null)
+            {
+                // Thai / Chinese / Japanese / Korean UI: wait for its (tiny) font pack before the menu shows. A failed download
+                // does not hold the menu: text falls back to the normal font until a later retry succeeds.
+                loadSteps.Add(new LoadStep
+                {
+                    label = Loc.T("loading.typefaces"),
+                    run = () =>
+                    {
+                        string fp = FontBank.LanguageFontPack;
+                        if (fp == null || ContentPacks.IsReady(fp) || ContentPacks.StateOf(fp) == PackState.Failed) return 1f;
+                        FontBank.EnsureLanguageFont();
+                        return Mathf.Min(0.95f, ContentPacks.ProgressOf(new[] { fp }));
+                    },
+                    now = () => { }
+                });
+            }
             foreach (var w in WeaponDef.All)
             {
                 var weapon = w;
@@ -957,7 +1039,7 @@ namespace ChibiClash
                 loadSteps.Add(new LoadStep { label = Loc.T("loading.fighter", c.Name), run = () => { CharacterArt.Preload(c); return 1f; } });
             }
             if (Save.settings.useWebcam)
-                loadSteps.Add(new LoadStep { label = Loc.T("loading.pose_model"), run = () => { MoveNetPoseSource.Shared.EnsureLoaded(); return 1f; } });
+                loadSteps.Add(new LoadStep { label = Loc.T("loading.pose_model"), run = () => { if (ContentPacks.IsReady(ContentPacks.PosePack)) MoveNetPoseSource.Shared.EnsureLoaded(); return 1f; } });   // web: the model downloads in the background (prefetch)
             loadIndex = 0;
             loadFrac = 0f;
             loadShown = 0f;
@@ -1095,6 +1177,7 @@ namespace ChibiClash
                 LoadingView();
                 return;
             }
+            MarkMenuReady();   // logs "[Startup] menu ready in N ms" once (GameManager.Startup.cs)
             // First launch onboarding: age group, then the player name (their identity everywhere in the game).
             if (PlayerIdentity.NeedsAge(Save.ageBand) || Save.age <= 0)
             {

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Code the managed linker must keep (docs/web-loading-perf.md). The web build strips at Medium
+  (Assets/ChibiClash/Editor/WebBuildPerf.cs), which removes code that is only reached by reflection,
+  by JSON (de)serialization or from content packs (AssetBundles are invisible to the linker).
+  ignoreIfMissing="1": the entry is skipped, not an error, when a build does not contain that assembly.
+-->
+<linker>
+  <!-- The game: JsonUtility save data and Loc tables ([Serializable] classes), IMGUI callbacks, and the
+       scripts that content packs reference. Kept whole. -->
+  <assembly fullname="Assembly-CSharp" preserve="all"/>
+
+  <!-- Unity Gaming Services. Their packages register themselves at startup and create their request and
+       response models through Newtonsoft JSON (reflection), so each assembly is kept whole. -->
+  <assembly fullname="Unity.Services.Core" preserve="all"/>
+  <assembly fullname="Unity.Services.Core.Internal" preserve="all" ignoreIfMissing="1"/>
+  <assembly fullname="Unity.Services.Core.Analytics" preserve="all" ignoreIfMissing="1"/>
+  <assembly fullname="Unity.Services.Core.Components" preserve="all" ignoreIfMissing="1"/>
+  <assembly fullname="Unity.Services.Core.Configuration" preserve="all" ignoreIfMissing="1"/>
+  <assembly fullname="Unity.Services.Core.Device" preserve="all" ignoreIfMissing="1"/>
+  <assembly fullname="Unity.Services.Core.Environments" preserve="all" ignoreIfMissing="1"/>
+  <assembly fullname="Unity.Services.Core.Environments.Internal" preserve="all" ignoreIfMissing="1"/>
+  <assembly fullname="Unity.Services.Core.Networking" preserve="all" ignoreIfMissing="1"/>
+  <assembly fullname="Unity.Services.Core.Registration" preserve="all" ignoreIfMissing="1"/>
+  <assembly fullname="Unity.Services.Core.Scheduler" preserve="all" ignoreIfMissing="1"/>
+  <assembly fullname="Unity.Services.Core.Telemetry" preserve="all" ignoreIfMissing="1"/>
+  <assembly fullname="Unity.Services.Core.Threading" preserve="all" ignoreIfMissing="1"/>
+  <assembly fullname="Unity.Services.Authentication" preserve="all"/>
+  <!-- Lobby, Relay and sessions all live in the Multiplayer assembly; QoS picks the Relay region. -->
+  <assembly fullname="Unity.Services.Multiplayer" preserve="all"/>
+  <assembly fullname="Unity.Services.QoS" preserve="all" ignoreIfMissing="1"/>
+  <assembly fullname="Unity.Services.CloudCode" preserve="all"/>
+  <!-- Cloud Save is not installed today (names are saved through Cloud Code); kept so adding it stays safe. -->
+  <assembly fullname="Unity.Services.CloudSave" preserve="all" ignoreIfMissing="1"/>
+  <assembly fullname="Unity.Services.Friends" preserve="all"/>
+  <assembly fullname="Unity.Services.Friends.Internal" preserve="all" ignoreIfMissing="1"/>
+  <!-- Wire: the push channel behind Friends and Cloud Code subscriptions (JSON messages). -->
+  <assembly fullname="Unity.Services.Wire.Internal" preserve="all" ignoreIfMissing="1"/>
+
+  <!-- Inference Engine (camera pose, MoveNet). It builds layers and ops with plain code, not reflection
+       (its only reflection is the iOS-only BLAS plugin and the HuggingFace tokenizers, neither used here),
+       so the assembly is NOT kept whole. Only the model asset types are kept: the model now ships in the
+       "pose" content pack, which the linker cannot see. -->
+  <assembly fullname="Unity.InferenceEngine">
+    <type fullname="Unity.InferenceEngine.ModelAsset" preserve="all"/>
+    <type fullname="Unity.InferenceEngine.ModelAssetData" preserve="all"/>
+    <type fullname="Unity.InferenceEngine.ModelAssetWeightsData" preserve="all"/>
+  </assembly>
+</linker>

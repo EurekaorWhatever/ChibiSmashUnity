@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <title>Unity Web Player | Chibi Clash</title>
+    <link rel="shortcut icon" href="TemplateData/favicon.ico">
+    <!--
+      Chibi Clash web page (docs/web-loading-perf.md). Unity's Default template, with the same 960x600 window, footer
+      and mobile full-window layout, plus a branded splash that is all inline: it paints at once, while the loader and
+      the game download behind it. Text is in the browser's language (the game's 16 languages, else English).
+      No preload links: a second copy of a build file would cost a slow connection twice.
+    -->
+    <style>
+      body { padding: 0; margin: 0 }
+      #unity-container { position: absolute }
+      #unity-container.unity-desktop { left: 50%; top: 50%; transform: translate(-50%, -50%) }
+      #unity-container.unity-mobile { position: fixed; width: 100%; height: 100% }
+      .unity-desktop #unity-fullscreen-container { width: {{{ WIDTH }}}px; height: {{{ HEIGHT }}}px }
+      .unity-mobile #unity-fullscreen-container { width: 100%; height: 100% }
+      #unity-fullscreen-container { position: relative; }
+      #unity-canvas { position: absolute; width: 100%; height: 100%; background: {{{ BACKGROUND_COLOR }}} }
+      #unity-footer { position: relative }
+      .unity-mobile #unity-footer { display: none }
+      #unity-logo-title-footer { float:left; width: 102px; height: 38px; background: url('TemplateData/unity-logo-title-footer.png') no-repeat center }
+      #unity-build-title { float: right; margin-right: 10px; line-height: 38px; font-family: arial; font-size: 18px }
+      #unity-fullscreen-button { cursor:pointer; float: right; width: 38px; height: 38px; background: url('TemplateData/fullscreen-button.png') no-repeat center }
+      #unity-warning { position: absolute; left: 50%; top: 5%; transform: translate(-50%); background: white; padding: 10px; display: none; z-index: 3 }
+
+      #cc-splash { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 2; box-sizing: border-box; padding: 24px;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; text-align: center;
+        color: #F5F2EC; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+        background: radial-gradient(45% 55% at 12% 88%, rgba(239,52,77,.30), rgba(239,52,77,0) 70%),
+                    radial-gradient(45% 55% at 88% 12%, rgba(22,143,234,.32), rgba(22,143,234,0) 70%),
+                    radial-gradient(120% 100% at 50% 40%, #1A2A4C 0%, #101B30 55%, #070D1A 100%);
+        transition: opacity .4s ease }
+      #cc-splash.cc-done { opacity: 0; pointer-events: none }
+      #cc-logo { display: flex; gap: .22em; font: 900 clamp(40px, 8vw, 78px)/1.05 "Arial Black", "Segoe UI Black", "Helvetica Neue", Arial, sans-serif;
+        letter-spacing: .02em; transform: rotate(-4deg); user-select: none; -webkit-user-select: none }
+      #cc-logo .cc-chibi { color: #EF344D; text-shadow: 0 .07em 0 #070D1A }
+      #cc-logo .cc-clash { color: #F5F2EC; text-shadow: -.035em -.035em 0 #168FEA, .035em -.035em 0 #168FEA, -.035em .035em 0 #168FEA, .035em .035em 0 #168FEA, 0 .1em 0 #070D1A }
+      #cc-load { width: 440px; max-width: 80%; display: flex; flex-direction: column; align-items: center; gap: 10px }
+      #cc-bar { width: 100%; height: 14px; border-radius: 8px; overflow: hidden; background: rgba(245,242,236,.10); box-shadow: inset 0 0 0 2px rgba(245,242,236,.22) }
+      #cc-fill { width: 0; height: 100%; border-radius: 8px; background: linear-gradient(90deg, #EF344D, #F6C74C 50%, #168FEA, #EF344D); background-size: 200% 100%; transition: width .3s ease-out }
+      #cc-fill.cc-busy { animation: cc-shift 1.2s linear infinite }
+      @keyframes cc-shift { from { background-position: 0 0 } to { background-position: -200% 0 } }
+      @media (prefers-reduced-motion: reduce) { #cc-fill { transition: none } #cc-fill.cc-busy { animation: none } }
+      #cc-pct { font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; letter-spacing: .04em }
+      #cc-status { font-size: 15px; line-height: 1.45; color: #B9C3D8; max-width: 34em }
+      #cc-error { max-width: 36em; display: flex; flex-direction: column; align-items: center; gap: 12px }
+      #cc-error-title { font-size: 18px; font-weight: 700; line-height: 1.45 }
+      #cc-error-detail { font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; color: #9AA6BF; max-height: 7.5em; overflow: auto; word-break: break-word }
+      #cc-error-detail:empty { display: none }
+      #cc-retry { font: 800 16px system-ui, -apple-system, "Segoe UI", sans-serif; color: #F5F2EC; background: #EF344D; border: 0; border-radius: 10px;
+        padding: 10px 22px; cursor: pointer; box-shadow: 0 4px 0 #9E1F33 }
+      #cc-load[hidden], #cc-error[hidden], #cc-retry[hidden] { display: none }
+      #chibi-onboarding { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 2147483000 }
+      #chibi-onboarding[hidden] { display: none !important }
+    </style>
+#if SHOW_DIAGNOSTICS
+    <link rel="stylesheet" href="<<<TemplateData/diagnostics.css>>>">
+    <script src="<<<TemplateData/diagnostics.js>>>"></script>
+#endif
+#if DEVELOPMENT_PLAYER
+    <script src="<<<TemplateData/profiler.js>>>"></script>
+#endif
+  </head>
+  <body>
+    <div id="chibi-onboarding" hidden></div>
+    <div id="unity-container" class="unity-desktop">
+      <div id="unity-fullscreen-container">
+        <canvas id="unity-canvas" width="{{{ WIDTH }}}" height="{{{ HEIGHT }}}" tabindex="-1"></canvas>
+        <div id="cc-splash" role="status" aria-live="polite">
+          <div id="cc-logo" aria-label="Chibi Clash"><span class="cc-chibi">CHIBI</span><span class="cc-clash">CLASH</span></div>
+          <div id="cc-load">
+            <div id="cc-bar"><div id="cc-fill"></div></div>
+            <div id="cc-pct">0%</div>
+            <div id="cc-status">First visit downloads the game. Later visits start instantly.</div>
+          </div>
+          <div id="cc-error" hidden>
+            <div id="cc-error-title"></div>
+            <div id="cc-error-detail"></div>
+            <button id="cc-retry" type="button">Try again</button>
+          </div>
+        </div>
+      </div>
+      <div id="unity-warning"> </div>
+      <div id="unity-footer">
+        <div id="unity-logo-title-footer"></div>
+        <div id="unity-fullscreen-button"></div>
+#if SHOW_DIAGNOSTICS
+        <img id="diagnostics-icon" src="TemplateData/webmemd-icon.png">
+#endif
+        <div id="unity-build-title">Chibi Clash</div>
+      </div>
+    </div>
+    <script>
+      // ---- Text in the browser's language: the game's 16 languages, anything else is English.
+      var CC_TEXT = {"en":{"status":"First visit downloads the game. Later visits start instantly.","starting":"Starting the game\u2026","error":"The game could not load. Check your connection and try again.","retry":"Try again","old":"This browser is too old to run the game. Please update it (Chrome, Edge, Firefox or Safari 16.4+)."},"th":{"status":"\u0e01\u0e32\u0e23\u0e40\u0e02\u0e49\u0e32\u0e04\u0e23\u0e31\u0e49\u0e07\u0e41\u0e23\u0e01\u0e08\u0e30\u0e14\u0e32\u0e27\u0e19\u0e4c\u0e42\u0e2b\u0e25\u0e14\u0e40\u0e01\u0e21 \u0e04\u0e23\u0e31\u0e49\u0e07\u0e15\u0e48\u0e2d\u0e44\u0e1b\u0e08\u0e30\u0e40\u0e23\u0e34\u0e48\u0e21\u0e44\u0e14\u0e49\u0e17\u0e31\u0e19\u0e17\u0e35","starting":"\u0e01\u0e33\u0e25\u0e31\u0e07\u0e40\u0e23\u0e34\u0e48\u0e21\u0e40\u0e01\u0e21\u2026","error":"\u0e42\u0e2b\u0e25\u0e14\u0e40\u0e01\u0e21\u0e44\u0e21\u0e48\u0e2a\u0e33\u0e40\u0e23\u0e47\u0e08 \u0e42\u0e1b\u0e23\u0e14\u0e15\u0e23\u0e27\u0e08\u0e2a\u0e2d\u0e1a\u0e01\u0e32\u0e23\u0e40\u0e0a\u0e37\u0e48\u0e2d\u0e21\u0e15\u0e48\u0e2d\u0e41\u0e25\u0e49\u0e27\u0e25\u0e2d\u0e07\u0e2d\u0e35\u0e01\u0e04\u0e23\u0e31\u0e49\u0e07","retry":"\u0e25\u0e2d\u0e07\u0e2d\u0e35\u0e01\u0e04\u0e23\u0e31\u0e49\u0e07","old":"\u0e40\u0e1a\u0e23\u0e32\u0e27\u0e4c\u0e40\u0e0b\u0e2d\u0e23\u0e4c\u0e19\u0e35\u0e49\u0e40\u0e01\u0e48\u0e32\u0e40\u0e01\u0e34\u0e19\u0e44\u0e1b\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e40\u0e01\u0e21\u0e19\u0e35\u0e49 \u0e42\u0e1b\u0e23\u0e14\u0e2d\u0e31\u0e1b\u0e40\u0e14\u0e15 (Chrome, Edge, Firefox \u0e2b\u0e23\u0e37\u0e2d Safari 16.4+)"},"zh":{"status":"\u9996\u6b21\u8bbf\u95ee\u9700\u8981\u4e0b\u8f7d\u6e38\u620f\uff0c\u4e4b\u540e\u8bbf\u95ee\u53ef\u7acb\u5373\u5f00\u59cb\u3002","starting":"\u6b63\u5728\u542f\u52a8\u6e38\u620f\u2026","error":"\u6e38\u620f\u52a0\u8f7d\u5931\u8d25\u3002\u8bf7\u68c0\u67e5\u7f51\u7edc\u8fde\u63a5\u540e\u91cd\u8bd5\u3002","retry":"\u91cd\u8bd5","old":"\u6b64\u6d4f\u89c8\u5668\u7248\u672c\u8fc7\u65e7\uff0c\u65e0\u6cd5\u8fd0\u884c\u6e38\u620f\u3002\u8bf7\u66f4\u65b0\u6d4f\u89c8\u5668\uff08Chrome\u3001Edge\u3001Firefox \u6216 Safari 16.4+\uff09\u3002"},"ja":{"status":"\u521d\u56de\u306f\u30b2\u30fc\u30e0\u3092\u30c0\u30a6\u30f3\u30ed\u30fc\u30c9\u3057\u307e\u3059\u3002\u6b21\u56de\u304b\u3089\u306f\u3059\u3050\u306b\u59cb\u307e\u308a\u307e\u3059\u3002","starting":"\u30b2\u30fc\u30e0\u3092\u8d77\u52d5\u3057\u3066\u3044\u307e\u3059\u2026","error":"\u30b2\u30fc\u30e0\u3092\u8aad\u307f\u8fbc\u3081\u307e\u305b\u3093\u3067\u3057\u305f\u3002\u63a5\u7d9a\u3092\u78ba\u8a8d\u3057\u3066\u3001\u3082\u3046\u4e00\u5ea6\u304a\u8a66\u3057\u304f\u3060\u3055\u3044\u3002","retry":"\u518d\u8a66\u884c","old":"\u3053\u306e\u30d6\u30e9\u30a6\u30b6\u306f\u53e4\u3044\u305f\u3081\u30b2\u30fc\u30e0\u3092\u5b9f\u884c\u3067\u304d\u307e\u305b\u3093\u3002\u30d6\u30e9\u30a6\u30b6\u3092\u66f4\u65b0\u3057\u3066\u304f\u3060\u3055\u3044\uff08Chrome\u3001Edge\u3001Firefox\u3001Safari 16.4 \u4ee5\u964d\uff09\u3002"},"ko":{"status":"\uccab \ubc29\ubb38 \uc2dc \uac8c\uc784\uc744 \ub2e4\uc6b4\ub85c\ub4dc\ud569\ub2c8\ub2e4. \ub2e4\uc74c\ubd80\ud130\ub294 \ubc14\ub85c \uc2dc\uc791\ub429\ub2c8\ub2e4.","starting":"\uac8c\uc784\uc744 \uc2dc\uc791\ud558\ub294 \uc911\u2026","error":"\uac8c\uc784\uc744 \ubd88\ub7ec\uc624\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4. \uc5f0\uacb0\uc744 \ud655\uc778\ud558\uace0 \ub2e4\uc2dc \uc2dc\ub3c4\ud558\uc138\uc694.","retry":"\ub2e4\uc2dc \uc2dc\ub3c4","old":"\uc774 \ube0c\ub77c\uc6b0\uc800\ub294 \ub108\ubb34 \uc624\ub798\ub418\uc5b4 \uac8c\uc784\uc744 \uc2e4\ud589\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4. \ube0c\ub77c\uc6b0\uc800\ub97c \uc5c5\ub370\uc774\ud2b8\ud558\uc138\uc694 (Chrome, Edge, Firefox \ub610\ub294 Safari 16.4 \uc774\uc0c1)."},"es":{"status":"La primera visita descarga el juego. Las siguientes empiezan al instante.","starting":"Iniciando el juego\u2026","error":"No se pudo cargar el juego. Revisa tu conexi\u00f3n e int\u00e9ntalo de nuevo.","retry":"Reintentar","old":"Este navegador es demasiado antiguo para el juego. Actual\u00edzalo (Chrome, Edge, Firefox o Safari 16.4+)."},"pt":{"status":"Na primeira visita o jogo \u00e9 baixado. Nas pr\u00f3ximas, ele abre na hora.","starting":"Iniciando o jogo\u2026","error":"N\u00e3o foi poss\u00edvel carregar o jogo. Verifique sua conex\u00e3o e tente novamente.","retry":"Tentar novamente","old":"Este navegador \u00e9 antigo demais para o jogo. Atualize-o (Chrome, Edge, Firefox ou Safari 16.4+)."},"fr":{"status":"La premi\u00e8re visite t\u00e9l\u00e9charge le jeu. Les suivantes d\u00e9marrent instantan\u00e9ment.","starting":"D\u00e9marrage du jeu\u2026","error":"Impossible de charger le jeu. V\u00e9rifiez votre connexion et r\u00e9essayez.","retry":"R\u00e9essayer","old":"Ce navigateur est trop ancien pour ce jeu. Mettez-le \u00e0 jour (Chrome, Edge, Firefox ou Safari 16.4+)."},"de":{"status":"Beim ersten Besuch wird das Spiel heruntergeladen. Danach startet es sofort.","starting":"Spiel wird gestartet\u2026","error":"Das Spiel konnte nicht geladen werden. Pr\u00fcfe deine Verbindung und versuche es erneut.","retry":"Erneut versuchen","old":"Dieser Browser ist zu alt f\u00fcr das Spiel. Bitte aktualisiere ihn (Chrome, Edge, Firefox oder Safari 16.4+)."},"ru":{"status":"\u041f\u0440\u0438 \u043f\u0435\u0440\u0432\u043e\u043c \u043f\u043e\u0441\u0435\u0449\u0435\u043d\u0438\u0438 \u0438\u0433\u0440\u0430 \u0437\u0430\u0433\u0440\u0443\u0436\u0430\u0435\u0442\u0441\u044f. \u0414\u0430\u043b\u044c\u0448\u0435 \u043e\u043d\u0430 \u0437\u0430\u043f\u0443\u0441\u043a\u0430\u0435\u0442\u0441\u044f \u043c\u0433\u043d\u043e\u0432\u0435\u043d\u043d\u043e.","starting":"\u0417\u0430\u043f\u0443\u0441\u043a \u0438\u0433\u0440\u044b\u2026","error":"\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u0438\u0433\u0440\u0443. \u041f\u0440\u043e\u0432\u0435\u0440\u044c\u0442\u0435 \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u0435 \u0438 \u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0435\u0449\u0451 \u0440\u0430\u0437.","retry":"\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c","old":"\u042d\u0442\u043e\u0442 \u0431\u0440\u0430\u0443\u0437\u0435\u0440 \u0441\u043b\u0438\u0448\u043a\u043e\u043c \u0441\u0442\u0430\u0440\u044b\u0439 \u0434\u043b\u044f \u0438\u0433\u0440\u044b. \u041e\u0431\u043d\u043e\u0432\u0438\u0442\u0435 \u0435\u0433\u043e (Chrome, Edge, Firefox \u0438\u043b\u0438 Safari 16.4+)."},"it":{"status":"Alla prima visita il gioco viene scaricato. Le volte successive parte subito.","starting":"Avvio del gioco\u2026","error":"Impossibile caricare il gioco. Controlla la connessione e riprova.","retry":"Riprova","old":"Questo browser \u00e8 troppo vecchio per il gioco. Aggiornalo (Chrome, Edge, Firefox o Safari 16.4+)."},"tr":{"status":"\u0130lk ziyarette oyun indirilir. Sonraki ziyaretlerde hemen a\u00e7\u0131l\u0131r.","starting":"Oyun ba\u015flat\u0131l\u0131yor\u2026","error":"Oyun y\u00fcklenemedi. Ba\u011flant\u0131n\u0131z\u0131 kontrol edip tekrar deneyin.","retry":"Tekrar dene","old":"Bu taray\u0131c\u0131 oyun i\u00e7in \u00e7ok eski. L\u00fctfen g\u00fcncelleyin (Chrome, Edge, Firefox veya Safari 16.4+)."},"id":{"status":"Kunjungan pertama mengunduh game. Kunjungan berikutnya langsung dimulai.","starting":"Memulai game\u2026","error":"Game gagal dimuat. Periksa koneksi Anda lalu coba lagi.","retry":"Coba lagi","old":"Browser ini terlalu lama untuk game ini. Perbarui browser Anda (Chrome, Edge, Firefox, atau Safari 16.4+)."},"vi":{"status":"L\u1ea7n \u0111\u1ea7u truy c\u1eadp s\u1ebd t\u1ea3i tr\u00f2 ch\u01a1i. Nh\u1eefng l\u1ea7n sau s\u1ebd v\u00e0o ngay.","starting":"\u0110ang kh\u1edfi \u0111\u1ed9ng tr\u00f2 ch\u01a1i\u2026","error":"Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c tr\u00f2 ch\u01a1i. H\u00e3y ki\u1ec3m tra k\u1ebft n\u1ed1i v\u00e0 th\u1eed l\u1ea1i.","retry":"Th\u1eed l\u1ea1i","old":"Tr\u00ecnh duy\u1ec7t n\u00e0y qu\u00e1 c\u0169 \u0111\u1ec3 ch\u1ea1y tr\u00f2 ch\u01a1i. H\u00e3y c\u1eadp nh\u1eadt (Chrome, Edge, Firefox ho\u1eb7c Safari 16.4+)."},"ms":{"status":"Lawatan pertama akan memuat turun permainan. Lawatan seterusnya bermula serta-merta.","starting":"Memulakan permainan\u2026","error":"Permainan gagal dimuatkan. Semak sambungan anda dan cuba lagi.","retry":"Cuba lagi","old":"Pelayar ini terlalu lama untuk permainan ini. Sila kemas kini (Chrome, Edge, Firefox atau Safari 16.4+)."},"tl":{"status":"Sa unang bisita, ida-download ang laro. Sa mga susunod, agad na itong magsisimula.","starting":"Sinisimulan ang laro\u2026","error":"Hindi ma-load ang laro. Suriin ang iyong koneksyon at subukang muli.","retry":"Subukang muli","old":"Masyadong luma ang browser na ito para sa laro. Paki-update ito (Chrome, Edge, Firefox o Safari 16.4+)."}};
+      function ccPickLanguage(list) {
+        for (var i = 0; i < list.length; i++) {
+          var code = String(list[i] || "").toLowerCase().split("-")[0];
+          if (code == "fil") code = "tl";
+          if (code == "in") code = "id";
+          if (CC_TEXT.hasOwnProperty(code)) return code;
+        }
+        return "en";
+      }
+      var ccLang = ccPickLanguage(navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"]);
+      var T = CC_TEXT[ccLang];
+      document.documentElement.lang = ccLang;
+
+      var canvas = document.querySelector("#unity-canvas");
+      var fullscreenContainer = document.querySelector("#unity-fullscreen-container");
+      var ccSplash = document.getElementById("cc-splash");
+      var ccFill = document.getElementById("cc-fill");
+      var ccPct = document.getElementById("cc-pct");
+      var ccStatus = document.getElementById("cc-status");
+      ccStatus.textContent = T.status;
+      document.getElementById("cc-retry").textContent = T.retry;
+      document.getElementById("cc-retry").onclick = function () { location.reload(); };
+
+      // ---- Timings for measuring the load (console "[Web] ..." lines and window.chibiLoadTimes, ms since navigation).
+      var ccTimes = window.chibiLoadTimes = {};
+      function ccMark(name, text) {
+        if (ccTimes[name] !== undefined) return;
+        ccTimes[name] = Math.round(performance.now());
+        console.log("[Web] " + text + " at " + ccTimes[name] + " ms");
+      }
+      ccMark("page", "page script started");
+      // Unity passes every log line to a global dump() first: note when the game reports its first menu frame.
+      window.dump = function (line) {
+        if (typeof line == "string" && line.indexOf("[Startup] menu ready") === 0) ccMark("menu", "menu on screen (" + line + ")");
+      };
+
+      // ---- First-visit onboarding (age and language on HTML screens while the game downloads). It is owned by
+      // TemplateData/onboarding.js and onboarding.css; this page only calls its hooks and works without those files.
+      // Both files load without blocking: the splash paints and the game download starts first. Hook calls made before
+      // onboarding.js arrives are replayed once it has started.
+      var ccOnboard = { requested: false, started: false, progress: 0, instance: null, error: null };
+      function ccOnboardingCall(name, arg) {
+        if (!ccOnboard.started || !window.ChibiOnboarding || typeof window.ChibiOnboarding[name] != "function") return;
+        try {
+          window.ChibiOnboarding[name](arg);
+        } catch (e) {
+          console.error("[Web] onboarding " + name + " failed: " + e);
+        }
+      }
+      function ccStartOnboarding() {
+        if (ccOnboard.requested) return;
+        ccOnboard.requested = true;
+        var waiting = 2;
+        function arrived() {
+          waiting--;
+          if (waiting > 0 || !window.ChibiOnboarding || typeof window.ChibiOnboarding.start != "function") return;
+          try {
+            window.ChibiOnboarding.start({ root: document.getElementById("chibi-onboarding"), lang: navigator.language });
+            ccOnboard.started = true;
+          } catch (e) {
+            console.error("[Web] onboarding start failed: " + e);
+            return;
+          }
+          if (ccOnboard.progress > 0) ccOnboardingCall("progress", ccOnboard.progress);
+          if (ccOnboard.error !== null) ccOnboardingCall("failed", ccOnboard.error);
+          else if (ccOnboard.instance) ccOnboardingCall("unityReady", ccOnboard.instance);
+        }
+        var css = document.createElement("link");
+        css.rel = "stylesheet";
+        css.href = "TemplateData/onboarding.css";
+        css.onload = arrived;
+        css.onerror = arrived;
+        document.head.appendChild(css);
+        var js = document.createElement("script");
+        js.src = "TemplateData/onboarding.js";
+        js.onload = arrived;
+        js.onerror = arrived;
+        document.body.appendChild(js);
+      }
+
+      // ---- Errors: a clear message on the splash, never a broken half-loaded page.
+      var ccFailed = false;
+      function ccShowError(title, detail, canRetry) {
+        if (ccFailed) return;
+        ccFailed = true;
+        document.getElementById("cc-load").hidden = true;
+        document.getElementById("cc-error-title").textContent = title;
+        document.getElementById("cc-error-detail").textContent = detail ? String(detail).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() : "";
+        document.getElementById("cc-retry").hidden = !canRetry;
+        document.getElementById("cc-error").hidden = false;
+        ccSplash.style.display = "";
+        ccSplash.classList.remove("cc-done");
+      }
+      function ccFail(message) {
+        var text = String(message || "");
+        console.error("[Web] the game did not load: " + text);
+        if (ccOnboard.error !== null) return;
+        ccOnboard.error = text;
+        ccShowError(T.error, text, true);
+        ccOnboardingCall("failed", text);
+      }
+      // Unity's banner: errors while loading go to the splash; warnings keep the Default template's 5-second banner.
+      function ccBanner(msg, type) {
+        if (type == "error" && !ccOnboard.instance) {
+          ccFail(msg);
+          return;
+        }
+        var warningBanner = document.querySelector("#unity-warning");
+        function updateBannerVisibility() {
+          warningBanner.style.display = warningBanner.children.length ? "block" : "none";
+        }
+        var div = document.createElement("div");
+        div.innerHTML = msg;
+        warningBanner.appendChild(div);
+        if (type == "error") div.style = "background: red; padding: 10px;";
+        else {
+          if (type == "warning") div.style = "background: yellow; padding: 10px;";
+          setTimeout(function () {
+            warningBanner.removeChild(div);
+            updateBannerVisibility();
+          }, 5000);
+        }
+        updateBannerVisibility();
+      }
+
+      // ---- Progress: Unity reports 0.9 when every file has arrived and 1 when the game runs.
+      var ccShown = 0;
+      function ccProgress(progress) {
+        var p = Math.max(ccShown, Math.min(1, Number(progress) || 0));
+        ccShown = p;
+        var downloaded = Math.min(1, p / 0.9);
+        ccFill.style.width = (downloaded * 100).toFixed(1) + "%";
+        ccPct.textContent = Math.floor(downloaded * 100) + "%";
+        if (downloaded >= 1 && !ccTimes.downloaded) {
+          ccMark("downloaded", "all build files downloaded");
+          ccStatus.textContent = T.starting;
+          ccFill.classList.add("cc-busy");
+        }
+        ccOnboard.progress = p;
+        ccOnboardingCall("progress", p);
+      }
+
+      // ---- Browser check: the build uses WebAssembly 2023 (SIMD and native exceptions). Ask old browsers to update
+      // instead of downloading a game they cannot run.
+      function ccWasmSupported() {
+        try {
+          if (typeof WebAssembly != "object" || typeof WebAssembly.validate != "function") return false;
+          // (module (func (result v128) i32.const 0 i8x16.splat i8x16.popcnt))
+          var simd = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
+          // (module (func try catch_all end))
+          var exceptions = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 10, 8, 1, 6, 0, 6, 64, 25, 11, 11]);
+          return WebAssembly.validate(simd) && WebAssembly.validate(exceptions);
+        } catch (e) {
+          return false;
+        }
+      }
+
+      var buildUrl = "Build";
+      var loaderUrl = buildUrl + "/{{{ LOADER_FILENAME }}}";
+      var config = {
+        arguments: [],
+#if PROGRESSIVE_ASSET_LOADING
+        primaryDataUrls: {{{ JSON.stringify(PRIMARY_DATA_FILES) }}},
+        secondaryDataUrls: {{{ JSON.stringify(SECONDARY_DATA_FILES) }}},
+#else
+        dataUrl: buildUrl + "/{{{ DATA_FILENAME }}}",
+#endif
+        frameworkUrl: buildUrl + "/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_WASM
+        codeUrl: buildUrl + "/{{{ CODE_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+        symbolsUrl: buildUrl + "/{{{ SYMBOLS_FILENAME }}}",
+#endif
+        streamingAssetsUrl: "StreamingAssets",
+        fullscreenElementID: "unity-fullscreen-container",
+        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        showBanner: ccBanner,
+        cacheControl: ccCacheControl,
+      };
+
+      // ---- Repeat visits: the build files are named by a hash of their content (Name Files As Hashes, set by
+      // WebBuildPerf.cs), so a copy in the browser's Unity cache (IndexedDB) is never out of date: use it with no
+      // network request at all. A new build has new names, so it downloads fresh. Every other URL (UnityWebRequest,
+      // content packs) keeps Unity's own default rule.
+      function ccAbsolute(url) {
+        try {
+          return new URL(url, document.baseURI).href;
+        } catch (e) {
+          return String(url);
+        }
+      }
+      var ccBuildFiles = null;
+      function ccCacheControl(url) {
+        if (!ccBuildFiles) ccBuildFiles = [config.dataUrl, config.frameworkUrl, config.codeUrl].filter(Boolean).map(ccAbsolute);
+        var absolute = ccAbsolute(url);
+        if (ccBuildFiles.indexOf(absolute) >= 0) return /[0-9a-f]{16,}/i.test(absolute.split("/").pop()) ? "immutable" : "must-revalidate";
+        var data = url == config.dataUrl || (config.primaryDataUrls && config.primaryDataUrls.indexOf(url) >= 0) ||
+                   (config.secondaryDataUrls && config.secondaryDataUrls.indexOf(url) >= 0);
+        return data || /\.bundle/.test(url) ? "must-revalidate" : "no-store";
+      }
+
+      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+        // Mobile device style: fill the whole browser client area with the game canvas.
+        var meta = document.createElement("meta");
+        meta.name = "viewport";
+        meta.content = "width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes";
+        document.getElementsByTagName("head")[0].appendChild(meta);
+        document.querySelector("#unity-container").className = "unity-mobile";
+        canvas.className = "unity-mobile";
+#if SHOW_DIAGNOSTICS
+        // position the diagnostics icon in the corner on the canvas
+        var diagnostics_icon = document.getElementById("diagnostics-icon");
+        diagnostics_icon.style.position = "fixed";
+        diagnostics_icon.style.bottom = "10px";
+        diagnostics_icon.style.right = "0px";
+        canvas.after(diagnostics_icon);
+#endif
+      } else {
+        // Desktop style: the game in a {{{ WIDTH }}}x{{{ HEIGHT }}} window that can be maximized to fullscreen.
+        fullscreenContainer.style.width = "{{{ WIDTH }}}px";
+        fullscreenContainer.style.height = "{{{ HEIGHT }}}px";
+      }
+
+#if BACKGROUND_FILENAME
+      canvas.style.background = "url('" + buildUrl + "/{{{ BACKGROUND_FILENAME.replace(/'/g, '%27') }}}') center / cover";
+#endif
+
+      if (!ccWasmSupported()) {
+        console.error("[Web] this browser has no WebAssembly SIMD or exceptions; the game was not loaded");
+        ccShowError(T.old, "", false);
+      } else {
+        ccStartOnboarding();
+        var script = document.createElement("script");
+        script.src = loaderUrl;
+        script.onerror = function () {
+          ccFail("Could not download " + loaderUrl);
+        };
+        script.onload = function () {
+          ccMark("loader", "loader script ready");
+          createUnityInstance(canvas, config, ccProgress).then(function (unityInstance) {
+            ccMark("instance", "game engine running");
+            ccProgress(1);
+            ccSplash.classList.add("cc-done");
+            setTimeout(function () {
+              if (!ccFailed) ccSplash.style.display = "none";
+            }, 600);
+#if SHOW_DIAGNOSTICS
+            document.getElementById("diagnostics-icon").onclick = function () {
+              unityDiagnostics.openDiagnosticsDiv(unityInstance.GetMetricsInfo);
+            };
+#endif
+            document.querySelector("#unity-fullscreen-button").onclick = function () {
+              unityInstance.SetFullscreen(1);
+            };
+#if DEVELOPMENT_PLAYER
+            var profile = unityProfiler.createButton(unityInstance);
+            profile.style.marginLeft = "5px";
+            document.querySelector("#unity-build-title").appendChild(profile);
+#endif
+            ccOnboard.instance = unityInstance;
+            ccOnboardingCall("unityReady", unityInstance);
+          }).catch(function (message) {
+            ccFail(message);
+          });
+        };
+        document.body.appendChild(script);
+      }
+    </script>
+  </body>
+</html>

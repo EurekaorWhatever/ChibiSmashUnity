@@ -5,7 +5,8 @@ namespace ChibiClash
 {
     /// <summary>
     /// Bundled Noto fonts per writing system (localization stage 3, docs/localization.md "Fonts"). Each script has its
-    /// own Resources folder (Resources/Fonts/&lt;ISO 15924&gt;/) and is loaded with Resources.LoadAsync the first time a
+    /// own folder (Resources/Fonts/&lt;ISO 15924&gt;/; the full Hans / Jpan / Kore / Thai fonts live in content packs,
+    /// Content/Fonts/, see ContentPacks) and is loaded the first time a
     /// string of that script is drawn, so only the scripts on screen are decoded. Every script font falls back to Noto
     /// Sans (Latin / Greek / Cyrillic) through its importer settings, so digits and Latin words inside it render.
     /// CJK: the full font loads only while the UI language uses it; elsewhere (the language list) a tiny endonym subset
@@ -36,6 +37,8 @@ namespace ChibiClash
         public static bool IsCjk(string script) => script == "Hans" || script == "Jpan" || script == "Kore";
 
         static readonly Dictionary<string, Font> loaded = new Dictionary<string, Font>();
+        static readonly Dictionary<string, ContentOp> packOps = new Dictionary<string, ContentOp>();
+        static readonly Dictionary<string, float> packRetryAt = new Dictionary<string, float>();
         static readonly Dictionary<string, ResourceRequest> pending = new Dictionary<string, ResourceRequest>();
         static readonly HashSet<string> missing = new HashSet<string>();
         static string langScript;
@@ -51,9 +54,28 @@ namespace ChibiClash
                     var info = Loc.Find(Loc.Code);
                     langScript = info != null && !string.IsNullOrEmpty(info.script) ? info.script : "Latn";
                     langVersion = Loc.Version;
+                    EnsureLanguageFont();   // the new language full font (Thai / Chinese / Japanese / Korean) is fetched right away
                 }
                 return langScript;
             }
+        }
+
+        /// <summary>Content pack of the UI language full font (fonts_thai ...), null when the language needs none.</summary>
+        public static string LanguageFontPack => ContentPacks.FontPack(LanguageScript);
+
+        /// <summary>
+        /// Starts fetching the UI language font pack now (no-op when it is loaded, in progress or not needed). Until it
+        /// arrives <see cref="Get"/> returns null, so text keeps drawing with the normal / endonym fonts.
+        /// </summary>
+        public static void EnsureLanguageFont() => RequestPack(ContentPacks.FontPack(langVersion == Loc.Version ? langScript : Loc.Find(Loc.Code)?.script));
+
+        static void RequestPack(string pack)
+        {
+            if (pack == null || ContentPacks.IsReady(pack)) return;
+            if (packOps.TryGetValue(pack, out var op) && (!op.IsDone || !op.Failed)) return;
+            if (packRetryAt.TryGetValue(pack, out var at) && Time.unscaledTime < at) return;
+            packRetryAt[pack] = Time.unscaledTime + 10f;
+            packOps[pack] = ContentPacks.Ensure(pack);
         }
 
         /// <summary>
@@ -77,6 +99,21 @@ namespace ChibiClash
         {
             if (loaded.TryGetValue(key, out var f)) return f;
             if (missing.Contains(key) || !Paths.TryGetValue(key, out var path)) return null;
+            string pack = ContentPacks.PackOf(path);
+            if (pack != null)
+            {
+                // Full script font in a content pack: not here yet = the fallback (null), and fetch it; here = load it.
+                if (!ContentPacks.IsReady(pack)) { RequestPack(pack); return null; }
+                f = ContentPacks.Load<Font>(path);
+                if (f == null)
+                {
+                    missing.Add(key);
+                    Debug.LogWarning("ChibiClash: bundled font missing: Content/" + path);
+                    return null;
+                }
+                loaded[key] = f;
+                return f;
+            }
             if (!pending.TryGetValue(key, out var req))
             {
                 req = Resources.LoadAsync<Font>(path);

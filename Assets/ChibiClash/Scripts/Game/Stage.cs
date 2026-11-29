@@ -86,8 +86,8 @@ namespace ChibiClash
             int k = index - 3;
             if (_thumbs[k] == null)
             {
-                string[] ids = { "Mountain", "Plain", "Volcano", "BirdLair", "Ocean" };
-                _thumbs[k] = Resources.Load<Texture2D>("Stages/" + ids[k] + "/Full");
+                // Small 480 px thumbnails in Resources (the 4K Stages/<id>/Full lives in the stage pack, not in the menu).
+                _thumbs[k] = Resources.Load<Texture2D>("StageThumbs/" + ContentPacks.StageIds[k]);
             }
             return _thumbs[k];
         }

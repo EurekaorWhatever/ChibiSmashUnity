@@ -106,6 +106,21 @@ namespace ChibiClash
         }
 #endif
 
+        /// <summary>
+        /// Start an offline Vs CPU match exactly like the menu's FIGHT: behind the wipe, waiting for the content packs
+        /// (progress bar on the web), then the match. <paramref name="p1"/>/<paramref name="p2"/> are roster indexes.
+        /// </summary>
+        public void DevLaunchVsCpu(int p1, int p2, int stage)
+        {
+            if (!DevAutomationAllowed) return;
+            DevPrepareOnlinePlayer("DevPlayer");
+            FinishLoadingNow();
+            pending.cls[0] = CharacterRoster.All[p1].Class;
+            pending.cls[1] = CharacterRoster.All[p2].Class;
+            pending.stage = stage;
+            LaunchMatch();
+        }
+
         /// <summary>From inside our room: invite a player by in-game name, like the INVITE button.</summary>
         public void DevInvite(string friendName)
         {

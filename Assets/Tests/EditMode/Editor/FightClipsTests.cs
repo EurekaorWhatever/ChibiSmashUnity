@@ -18,7 +18,7 @@ namespace ChibiClash.Tests
 
         /// <summary>Clip availability from the real Resources files (texture present) of one character.</summary>
         static Func<string, bool> FilesOf(string characterId) =>
-            name => Resources.Load<Texture2D>("Animations/" + characterId + "/" + name) != null;
+            name => ContentPacks.Load<Texture2D>("Animations/" + characterId + "/" + name) != null;
 
         static bool IsCutoutName(string name)
         {

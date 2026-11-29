@@ -170,6 +170,7 @@ namespace ChibiClash
             else if (TileIsFighter(t)) SetPreview(s, CharacterRoster.All[t].Class);
             else return;
             UiSound.LockIn();
+            if (s == 0) { Save.lastFighter = (int)pending.cls[0]; ContentPacks.Prefetch(new[] { ContentPacks.AnimPack(CharacterRoster.Of(pending.cls[0]).Id) }); }
             slotState[s] = SlotState.Loadout;
             loadRow[s] = 0;
             lockTime[s] = previewTime[s] = Time.unscaledTime;

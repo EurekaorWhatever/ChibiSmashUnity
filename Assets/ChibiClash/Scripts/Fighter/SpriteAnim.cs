@@ -103,6 +103,9 @@ namespace ChibiClash
 
         const string Root = "Animations/";
 
+        /// <summary>True when the content pack that holds <paramref name="characterId"/>'s sheets is loaded (always in the editor).</summary>
+        public static bool PackReady(string characterId) => ContentPacks.IsReady(ContentPacks.AnimPack(characterId));
+
         /// <summary>Every clip name the runtime understands (basic, the three class moves, then the generic attack set).</summary>
         public static readonly string[] Clips =
         {
@@ -176,7 +179,7 @@ namespace ChibiClash
         /// <example><code>SpriteAnimLibrary.Preload(CharacterRoster.Of(FighterClass.Melee).Id);</code></example>
         public static int Preload(string characterId, bool warmGpu = true)
         {
-            if (string.IsNullOrEmpty(characterId)) return 0;
+            if (string.IsNullOrEmpty(characterId) || !PackReady(characterId)) return 0;
             var e = EntryOf(characterId);
             while (!e.Complete) LoadPending(characterId, e, warmGpu);
             return e.Clips.Count;
@@ -190,7 +193,7 @@ namespace ChibiClash
         /// <example><code>while (!SpriteAnimLibrary.PreloadStep(id, 0.02f)) yield return null;</code></example>
         public static bool PreloadStep(string characterId, float budgetSeconds, bool warmGpu = true)
         {
-            if (string.IsNullOrEmpty(characterId)) return true;
+            if (string.IsNullOrEmpty(characterId) || !PackReady(characterId)) return true;   // pack not here: never hold a loader
             long start = System.Diagnostics.Stopwatch.GetTimestamp();
             long limit = BudgetTicks(budgetSeconds);
             var e = EntryOf(characterId);
@@ -274,7 +277,7 @@ namespace ChibiClash
         /// <summary>Clip names listed in <paramref name="characterId"/>'s clips.txt, in load order (empty without one), appended to <paramref name="into"/>.</summary>
         public static void ListedSheetClips(string characterId, List<string> into)
         {
-            if (into == null || string.IsNullOrEmpty(characterId)) return;
+            if (into == null || string.IsNullOrEmpty(characterId) || !PackReady(characterId)) return;
             into.AddRange(EntryOf(characterId).Pending);
         }
 
@@ -291,7 +294,7 @@ namespace ChibiClash
             e = new Entry();
             cache[characterId] = e;
             LoadCount++;
-            e.Table = ReadClipTable(Resources.Load<TextAsset>(Root + characterId + "/" + ClipTable), e.Pending);
+            e.Table = ReadClipTable(ContentPacks.Load<TextAsset>(Root + characterId + "/" + ClipTable), e.Pending);
             if (e.Table == null) LoadFolder(characterId, e);   // legacy layout: no table to load clip by clip
             else
             {
@@ -312,7 +315,7 @@ namespace ChibiClash
         /// <summary>One sheet-pose clip by file name (Resources.Load); null (and remembered as missing) when absent.</summary>
         static SpriteClip LoadSheet(string characterId, Entry e, string name)
         {
-            var tex = Resources.Load<Texture2D>(Root + characterId + "/" + name);
+            var tex = ContentPacks.Load<Texture2D>(Root + characterId + "/" + name);
             if (tex == null) { e.Missing.Add(name); return null; }
             return AddSheet(e, tex);
         }
@@ -355,7 +358,7 @@ namespace ChibiClash
         {
             e.FolderLoaded = true;
             FolderLoadCount++;
-            var textures = Resources.LoadAll<Texture2D>(Root + characterId);
+            var textures = ContentPacks.LoadAll<Texture2D>(Root + characterId);
             foreach (var tex in textures)
             {
                 if (!e.Textures.Contains(tex)) e.Textures.Add(tex);
@@ -445,7 +448,7 @@ namespace ChibiClash
         /// </summary>
         public static SpriteClip Get(string characterId, string clip)
         {
-            if (string.IsNullOrEmpty(characterId) || clip == null) return null;
+            if (string.IsNullOrEmpty(characterId) || clip == null || !PackReady(characterId)) return null;   // nothing is remembered: a clip loads once its pack arrives
             var e = EntryOf(characterId);
             return e.Clips.TryGetValue(clip, out var c) ? c : LoadOnDemand(characterId, e, clip);
         }
@@ -486,7 +489,7 @@ namespace ChibiClash
         /// <summary>True when at least one sheet exists (or is listed in clips.txt) for the character.</summary>
         public static bool HasAny(string characterId)
         {
-            if (string.IsNullOrEmpty(characterId)) return false;
+            if (string.IsNullOrEmpty(characterId) || !PackReady(characterId)) return false;
             var e = EntryOf(characterId);
             return e.Clips.Count > 0 || e.Pending.Count > 0;
         }

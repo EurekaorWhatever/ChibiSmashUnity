@@ -1,4 +1,5 @@
 {
+  "web.getting_ready": "Getting the game ready… {0}%",
   "lang.backdrop": "LANGUAGE",
   "lang.title": "CHOOSE YOUR LANGUAGE",
   "lang.subtitle": "Everything in the game will use this language. You can change it any time in SETTINGS.",
@@ -31,6 +32,8 @@
   "keys.reserved": "{0} is a pose / posture key (1 2 3, 8 9 0, numpad 7 8 9, P, -). Pick another.",
   "keys.swapped": "{0};  {1} is now {2}",
   "match.versus": "{0}  VS  {1}",
+  "content.downloading_fighters": "Downloading fighters {0}%",
+  "content.download_failed": "Could not download the game art. Check your connection and try again.",
   "online.locked_age": "Online play is for players 13 and older.",
   "arcade.clear_toast": "ARCADE CLEAR! All {0} rivals defeated",
   "precheck.too_dark": "Too dark ({0}%) - add light",

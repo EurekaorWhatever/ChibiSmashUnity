@@ -1,4 +1,5 @@
 {
+  "web.getting_ready": "ゲームを準備中… {0}%",
   "lang.backdrop": "言語",
   "lang.title": "言語を選択",
   "lang.subtitle": "ゲーム内のすべての表示がこの言語になります。設定からいつでも変更できます。",

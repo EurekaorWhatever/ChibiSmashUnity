@@ -63,7 +63,7 @@ namespace ChibiClash
             int i = (int)id;
             if (i < 0 || i >= Sprites.Length) return null;
             if (Sprites[i] != null) return Sprites[i];
-            if (_atlas == null) _atlas = Resources.Load<Texture2D>(AtlasPath);
+            if (_atlas == null) _atlas = ContentPacks.Load<Texture2D>(AtlasPath);
             if (_atlas == null) return null;
             float k = _atlas.width / (float)AtlasPx;     // survives a max-size downscale on import
             int c = Layout[i * 4], r = Layout[i * 4 + 1], w = Layout[i * 4 + 2], h = Layout[i * 4 + 3];
@@ -81,7 +81,7 @@ namespace ChibiClash
             get
             {
                 if (_caustic != null) return _caustic;
-                var tex = Resources.Load<Texture2D>(CausticsPath);
+                var tex = ContentPacks.Load<Texture2D>(CausticsPath);
                 if (tex == null) return null;
                 _caustic = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f),
                     tex.width / CausticTile, 0, SpriteMeshType.FullRect);

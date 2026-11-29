@@ -137,3 +137,7 @@ Assets/**/production.meta
 # Unity crash-recovery scene backups (written by the editor after an unexpected close; local only)
 /Assets/_Recovery/
 /Assets/_Recovery.meta
+
+# Content packs built into the player by ContentBuild (removed again after the build)
+/Assets/StreamingAssets/Content/
+/Assets/StreamingAssets/Content.meta

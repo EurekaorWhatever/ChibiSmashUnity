@@ -143,6 +143,8 @@ namespace ChibiClash
         /// <summary>Layout version this profile was written with (0 = before versioning, 2026-11-17).</summary>
         public int schemaVersion;
         public int coins = 300;
+        /// <summary>CharacterRoster index of the fighter the player locked in last (-1 = none yet): its art is downloaded first on the web.</summary>
+        public int lastFighter = -1;
         public List<string> owned = new List<string>();
         public List<string> equipped = new List<string>();
         public List<Quest> quests = new List<Quest>();

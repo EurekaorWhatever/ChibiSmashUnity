@@ -763,9 +763,11 @@ namespace ChibiClash
             string err = joinError.Length > 0 ? joinError : roomsSvc.StatusIsError ? roomsSvc.Status : "";
             Gui.Text(new Rect(r.x + 30f, r.y + 160f, r.width - 60f, 44f), err, 14, Gui.Red, TextAnchor.UpperCenter, false);
 
-            bool canJoin = !roomsSvc.Working;
+            bool joinContentOk = OnlineContentReady;
+            if (!joinContentOk) NeedOnlineContent();
+            bool canJoin = !roomsSvc.Working && joinContentOk;
             Gui.PreferNext();
-            if ((Gui.Button(new Rect(r.x + r.width * 0.5f - 230f, r.y + 222f, 220f, 56f), canJoin ? Loc.T("join.join") : Loc.T("common.one_moment"), Gui.P2, 20, canJoin) || enter) && canJoin)
+            if ((Gui.Button(new Rect(r.x + r.width * 0.5f - 230f, r.y + 222f, 220f, 56f), !joinContentOk ? OnlineContentLabel : canJoin ? Loc.T("join.join") : Loc.T("common.one_moment"), Gui.P2, !joinContentOk ? 14 : 20, canJoin) || enter) && canJoin)
             {
                 string code = Netcode.ChibiSocialRules.NormalizeCode(joinCode);
                 if (code == null) { joinError = Loc.T("join.bad_code"); UiSound.Error(); }
@@ -799,6 +801,7 @@ namespace ChibiClash
         {
             if (!PlayerIdentity.OnlineAllowed(Save.ageBand)) { Deny(OnlineLockedMsg); return; }
             if (!InternetUp) { Deny(NoInternetMsg); return; }
+            if (!OnlineContentReady) { NeedOnlineContent(); Deny(OnlineContentLabel); return; }   // never start a lockstep match with art still downloading
             if (roomsSvc.Launching || roomsSvc.OwnsLink) { Deny(Loc.T("rooms.fight_starting")); return; }
             if (roomsSvc.Current != null) roomsSvc.ExitToList();   // not "in" a room during a quick match (the room stays ours)
             pending.cpu[0] = pending.cpu[1] = false;
@@ -1020,9 +1023,11 @@ namespace ChibiClash
             // OK / CHANGE, then START FIGHT (only when both are ready; either player may press it).
             if (!ready)
             {
-                bool canOk = !roomsSvc.Working && !launching && roomsSvc.Synced;
+                bool contentOk = OnlineContentReady;
+                if (!contentOk) NeedOnlineContent();
+                bool canOk = !roomsSvc.Working && !launching && roomsSvc.Synced && contentOk;
                 Gui.PreferNext();
-                if (Gui.Button(new Rect(x, y, w * 0.4f, 54f), roomsSvc.Synced ? Loc.T("common.ok") : Loc.T("room.loading"), Gui.Green, 22, canOk) && canOk) roomsSvc.SetReady(true);
+                if (Gui.Button(new Rect(x, y, w * 0.4f, 54f), !contentOk ? OnlineContentLabel : roomsSvc.Synced ? Loc.T("common.ok") : Loc.T("room.loading"), Gui.Green, !contentOk ? 15 : 22, canOk) && canOk) roomsSvc.SetReady(true);
             }
             else if (Gui.Button(new Rect(x, y, w * 0.4f, 54f), Loc.T("room.change"), Gui.Steel, 18, !roomsSvc.Working && !launching)) roomsSvc.SetReady(false);
             AutoStartWhenFull(cur, host, ready, launching);
@@ -1173,10 +1178,12 @@ namespace ChibiClash
             Gui.Text(new Rect(r.x + 16f, r.y + 40f, r.width - 32f, 40f), Loc.T("invite.body", from, room, left), 14, Gui.Paper, TextAnchor.MiddleLeft);
             // SEC-005: names are self-reported and not unique.
             Gui.Text(new Rect(r.x + 16f, r.y + 80f, r.width - 32f, 16f), Loc.T("invite.warning"), 10, Gui.Muted, TextAnchor.MiddleLeft, false, false);
-            bool canAccept = !roomsSvc.Working && !roomsSvc.Launching && pendingOnline == null;
+            bool acceptContentOk = OnlineContentReady;
+            if (!acceptContentOk) NeedOnlineContent();
+            bool canAccept = !roomsSvc.Working && !roomsSvc.Launching && pendingOnline == null && acceptContentOk;
             float bw = (r.width - 48f) * 0.5f;
             Gui.PreferNext();
-            if (Gui.Button(new Rect(r.x + 16f, r.yMax - 52f, bw, 40f), canAccept ? Loc.T("invite.accept") : Loc.T("common.one_moment"), Gui.Green, 15, canAccept) && canAccept)
+            if (Gui.Button(new Rect(r.x + 16f, r.yMax - 52f, bw, 40f), !acceptContentOk ? OnlineContentLabel : canAccept ? Loc.T("invite.accept") : Loc.T("common.one_moment"), Gui.Green, 15, canAccept) && canAccept)
             {
                 string code = nameInvites.Accept(0);
                 if (!string.IsNullOrEmpty(code))

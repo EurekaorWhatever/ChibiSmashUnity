@@ -42,6 +42,8 @@ namespace ChibiClash
 
         enum Stage { Idle, WaitPixels, WaitOutput }
 
+        ContentOp poseOp;
+        float poseRetryAt;
         Worker worker;
         RenderTexture rt;
         Texture2D readTex;                    // blocking fallback only
@@ -78,8 +80,18 @@ namespace ChibiClash
             if (failed) return false;
             try
             {
-                var asset = Resources.Load<ModelAsset>("Models/movenet_lightning");
-                if (asset == null) throw new Exception("pose model Resources/Models/movenet_lightning.onnx not found");
+                if (!ContentPacks.IsReady(ContentPacks.PosePack))
+                {
+                    // fetch it in the background (once; again 10 s after a failure); Tick keeps asking until it is here
+                    if (poseOp == null || (poseOp.IsDone && poseOp.Failed && Time.unscaledTime >= poseRetryAt))
+                    {
+                        poseOp = ContentPacks.Ensure(ContentPacks.PosePack);
+                        poseRetryAt = Time.unscaledTime + 10f;
+                    }
+                    return false;                                  // not an error: the camera just is not ready yet
+                }
+                var asset = ContentPacks.Load<ModelAsset>("Models/movenet_lightning");
+                if (asset == null) throw new Exception("pose model Content/Models/movenet_lightning.onnx not found");
                 var model = ModelLoader.Load(asset);
                 var backend = SystemInfo.supportsComputeShaders ? BackendType.GPUCompute : BackendType.CPU;
                 worker = new Worker(model, backend);
