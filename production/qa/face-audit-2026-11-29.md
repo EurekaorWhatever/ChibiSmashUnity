@@ -73,3 +73,12 @@ None in this audit. Every real cause left was either source art or a trade-off (
 2. Bloom threshold 0.82 to 1.0: faces slightly crisper, but trail cores and stage-light glow are lost. Not applied.
    A per-object option (keep fighter bodies out of the bloom prepass) would need a custom URP renderer feature.
    That is an engine-programmer / technical-director decision.
+
+## Decision (2026-11-29, user: "just do what you recommend")
+Keep the current art (option 3). Faces show every feature the moveset drawings contain, made as stable as possible by
+the fighter shader ChibiClash/SpriteSmooth. Full eyebrows / nose / mouth in every move need new art (paid AI or an
+artist redraw of the move poses at a larger size): the user declined paid tools.
+- Tried and rejected: Real-ESRGAN (painted eye dots over as skin, decision 2026-11-13); automatic face decals on the
+  shipped frames (eyes landed on hair highlights, many faces missed; evidence/face-decal-trial-rejected.png).
+- Do not regenerate the clips with tools/art/sheet_anims.py on this PC as is: with OpenCV 5.0 the output no longer
+  matches the shipped clips (halos, different scale).
