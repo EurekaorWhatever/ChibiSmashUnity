@@ -192,10 +192,20 @@ namespace ChibiClash.Tests
         }
 
         [Test]
+        public void FirstLaunch_CameraStartsOff_AndAChoiceIsKept()
+        {
+            var d = SaveData.Load(_store);                              // fresh store = first launch
+            Assert.IsFalse(d.settings.useWebcam, "a new player starts with the camera off (user request 2026-11-29)");
+            d.settings.useWebcam = true;                                // the player turns it on
+            d.Save(_store);
+            Assert.IsTrue(SaveData.Load(_store).settings.useWebcam, "the player's choice is kept on the next launch");
+        }
+
+        [Test]
         public void ResetProgress_KeepsTheCameraOffWhenThePlayerTurnedItOff()
         {
             var d = SaveData.Load(_store);
-            d.settings.useWebcam = false;                               // Load switched it on by default; the player turned it off
+            d.settings.useWebcam = false;                               // the player turned it off
             var r = d.ResetProgress(_store);
             Assert.IsFalse(r.settings.useWebcam, "a reset must not switch the camera back on");
         }

@@ -133,7 +133,10 @@ namespace ChibiClash.Netcode
         {
             if (_skipDelta) { _skipDelta = false; return 0f; }
             float dt = Time.unscaledDeltaTime;
-            if (QualitySettings.vSyncCount > 0)
+            // Not on the web: a browser reports one refresh rate (often 60) whatever the screen runs at, so snapping to it
+            // would bend every frame's time on a 120/144 Hz display (judder). There the frame times come straight from
+            // requestAnimationFrame and are already even.
+            if (QualitySettings.vSyncCount > 0 && Application.platform != RuntimePlatform.WebGLPlayer)
             {
                 double hz = Screen.currentResolution.refreshRateRatio.value;
                 if (hz >= 30.0) dt = ChibiTickClock.SnapToRefresh(dt, (float)(QualitySettings.vSyncCount / hz));

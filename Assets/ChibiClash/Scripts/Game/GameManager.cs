@@ -106,7 +106,11 @@ namespace ChibiClash
             // targetFrameRate is ignored while vSync is on; it only caps the frame rate at the refresh rate when a GPU
             // driver forces vSync off (the old fixed 120 tore on 60 Hz and judders 120-on-144 Hz).
             QualitySettings.vSyncCount = 1;
-            Application.targetFrameRate = Mathf.Max(60, Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value));
+            // Web: -1 lets the browser drive every frame with requestAnimationFrame, in step with the display. Any other
+            // value makes Unity's web player tick from a timer instead, which presents frames unevenly (stutter, worst on
+            // 120/144 Hz screens) - user report 2026-11-29 "movement is not very smooth". vSync settings are ignored there.
+            Application.targetFrameRate = Application.platform == RuntimePlatform.WebGLPlayer ? -1
+                : Mathf.Max(60, Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value));
             menuInput = new HumanInput(0);
             var sim = new SimulatedPoseSource("P1 simulated", () => menuInput.SimulatedGesture, () => menuInput.Slouching);
             menuPose = new AutoPoseSource(0, sim, () => Save.settings.useWebcam);

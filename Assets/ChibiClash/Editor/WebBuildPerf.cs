@@ -44,8 +44,12 @@ namespace ChibiClash.EditorTools
         /// <summary>IL2CPP keeps generating code for speed: rollback netcode re-simulates frames, so runtime speed matters.</summary>
         public const Il2CppCodeGeneration CodeGeneration = Il2CppCodeGeneration.OptimizeSpeed;
 
-        /// <summary>Emscripten optimisation of the wasm (UnityEditor.WebGL.WasmCodeOptimization): smallest code, with link-time optimisation.</summary>
-        public const string CodeOptimization = "DiskSizeLTO";
+        /// <summary>
+        /// Emscripten optimisation of the wasm (UnityEditor.WebGL.WasmCodeOptimization): fastest code, with link-time
+        /// optimisation. DiskSizeLTO (smallest) was tried first (8.5 MB wasm); the user then asked for super smooth play
+        /// with no quality loss (2026-11-29), so runtime speed wins over ~1-2 MB of download.
+        /// </summary>
+        public const string CodeOptimization = "RuntimeSpeedLTO";
 
         /// <summary>The branded loading page in <see cref="TemplateFolder"/>.</summary>
         public const string Template = "PROJECT:ChibiClash";

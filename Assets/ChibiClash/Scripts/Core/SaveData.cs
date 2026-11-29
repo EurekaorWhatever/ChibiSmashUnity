@@ -302,7 +302,9 @@ namespace ChibiClash
             coins = Mathf.Clamp(coins, 0, MaxCoins);
             Bindings.Normalize(this);
             settings.matchTime = MatchController.MatchSeconds;   // match length is locked
-            if (!settings.camInit) { settings.useWebcam = true; settings.camInit = true; }   // camera is on by default
+            // First launch: the camera starts OFF; the player turns it on in SETTINGS or TRAINING if they want it (user
+            // request 2026-11-29). A choice already saved (camInit) is kept.
+            if (!settings.camInit) { settings.useWebcam = false; settings.camInit = true; }
             foreach (var def in ClassDef.All)
             {
                 var id = Skin.Default(def.type).id;

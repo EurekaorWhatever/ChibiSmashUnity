@@ -5,20 +5,28 @@ namespace ChibiClash
     /// <summary>Procedurally generated sprites, textures and materials so the game has no asset dependencies.</summary>
     public static class Art
     {
-        static Texture2D solidTex, circleTex, ringTex, softTex, roundedTex;
-        static UnityEngine.Sprite square, circle, ring, soft, rounded;
+        static Texture2D solidTex, circleTex, ringTex, softTex, roundedTex, bubbleTex;
+        static UnityEngine.Sprite square, circle, ring, soft, rounded, bubble;
         static Material spriteMat, particleMat;
 
         public static Texture2D SolidTex => solidTex ? solidTex : (solidTex = MakeSolid());
         public static Texture2D CircleTex => circleTex ? circleTex : (circleTex = MakeCircle(128, 0f));
         public static Texture2D RingTex => ringTex ? ringTex : (ringTex = MakeCircle(128, 0.8f));
         public static Texture2D SoftTex => softTex ? softTex : (softTex = MakeSoft(64));
+        /// <summary>
+        /// Shield bubble: almost clear in the middle (8%), brighter toward a glowing rim. A filled circle over the
+        /// fighter, brightened by bloom, hid the face (user report 2026-11-29).
+        /// </summary>
+        public static Texture2D BubbleTex => bubbleTex ? bubbleTex : (bubbleTex = MakeBubble(128));
         public static Texture2D RoundedTex => roundedTex ? roundedTex : (roundedTex = MakeRounded(64, 18));
 
         public static UnityEngine.Sprite Square => square ? square : (square = Make(SolidTex));
         public static UnityEngine.Sprite Circle => circle ? circle : (circle = Make(CircleTex));
         public static UnityEngine.Sprite Ring => ring ? ring : (ring = Make(RingTex));
         public static UnityEngine.Sprite Soft => soft ? soft : (soft = Make(SoftTex));
+        /// <summary>Sprite of <see cref="BubbleTex"/>: use for shields and other effects drawn over a fighter's face.</summary>
+        /// <example><code>shieldSr.sprite = Art.Bubble;</code></example>
+        public static UnityEngine.Sprite Bubble => bubble ? bubble : (bubble = Make(BubbleTex));
         public static UnityEngine.Sprite Rounded => rounded ? rounded : (rounded = Make(RoundedTex));
 
         public static Material SpriteMat
@@ -80,6 +88,24 @@ namespace ChibiClash
                 float a = Mathf.Clamp01((1f - d) * r * 0.5f);
                 if (inner > 0f) a = Mathf.Min(a, Mathf.Clamp01((d - inner) * r * 0.5f));
                 px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
+            }
+            t.SetPixels32(px);
+            t.Apply();
+            return t;
+        }
+
+        static Texture2D MakeBubble(int size)
+        {
+            var t = NewTex(size);
+            var px = new Color32[size * size];
+            float r = size / 2f;
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(r, r)) / r;
+                float edge = Mathf.Clamp01((1f - d) * r * 0.5f);              // anti-aliased outer edge
+                float a = 0.08f + 0.92f * Mathf.Pow(Mathf.Clamp01(d), 4f);    // clear centre, bright rim
+                px[y * size + x] = new Color32(255, 255, 255, (byte)(Mathf.Min(a, edge) * 255));
             }
             t.SetPixels32(px);
             t.Apply();

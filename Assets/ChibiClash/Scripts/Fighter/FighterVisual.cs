@@ -146,7 +146,7 @@ namespace ChibiClash
             // swing smear: a soft streak along the weapon shown during the strike / follow-through frames
             trailSr = Art.Sprite(weaponPivot, "Trail", Art.Soft, new Color(1f, 1f, 1f, 0f), new Vector2(0.7f, 0f), new Vector2(1.6f, 0.45f), sortBase + 8);
             trailSr.enabled = false;
-            shieldSr = Art.Sprite(root, "Shield", Art.Circle, new Color(0.5f, 0.85f, 1f, 0.35f), new Vector2(0f, -0.05f), new Vector2(1.7f, 1.7f), sortBase + 14);
+            shieldSr = Art.Sprite(root, "Shield", Art.Bubble, new Color(0.5f, 0.85f, 1f, 0.35f), new Vector2(0f, -0.05f), new Vector2(1.7f, 1.7f), sortBase + 14);
             shieldSr.enabled = false;
             auraSr = Art.Sprite(root, "Aura", Art.Soft, new Color(1f, 1f, 1f, 0.6f), new Vector2(0f, -0.05f), new Vector2(2.4f, 2.4f), sortBase - 1);
             auraSr.enabled = false;
