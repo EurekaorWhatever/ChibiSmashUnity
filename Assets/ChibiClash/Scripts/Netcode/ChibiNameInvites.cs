@@ -89,6 +89,8 @@ namespace ChibiClash.Netcode
         string _myNorm = "", _myIndex = "", _myIdSeen = "";
         float _pollAt, _nextLogAt, _lastSendAt = -999f;
         bool _polling, _wasEnabled;
+        /// <summary>Invite queries answered "too many requests" in a row (drives the exponential back-off).</summary>
+        int _throttles;
 
         // Outgoing beacon.
         string _outId = "", _outCode = "";
@@ -266,6 +268,7 @@ namespace ChibiClash.Netcode
                 if (norm != _myNorm) PrepareQuery(norm);
 
                 var resp = await LobbyService.Instance.QueryLobbiesAsync(_query);
+                _throttles = 0;   // answered: normal pace again
                 if (this == null || norm != _myNorm || Paused) return;   // destroyed, name changed, or paused meanwhile
                 float now = Time.unscaledTime;
                 long nowUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -292,7 +295,9 @@ namespace ChibiClash.Netcode
             }
             catch (LobbyServiceException e) when (e.Reason == LobbyExceptionReason.RateLimited)
             {
-                _pollAt = Mathf.Max(_pollAt, Time.unscaledTime + ChibiNameInviteRules.RateLimitBackoffSeconds + UnityEngine.Random.Range(0f, 5f));
+                // Scale audit S2: exponential + jitter (5-10 s, 10-20 s, ... 60-120 s), reset by the next good query.
+                _pollAt = Mathf.Max(_pollAt, Time.unscaledTime + ChibiBackoff.Delay(_throttles++, ChibiBackoff.LobbyBaseSeconds,
+                                                                                    ChibiBackoff.LobbyCapSeconds, UnityEngine.Random.value));
                 LogOnce("ChibiClash name invites: Lobby rate limit, backing off.");
             }
             catch (Exception e) { LogOnce("ChibiClash name invites poll: " + NetworkRoomManager.Explain(e)); }

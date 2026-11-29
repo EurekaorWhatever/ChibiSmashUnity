@@ -1,6 +1,6 @@
 # 🌐 Network Engineering Summary: Chibi Clash
 
-🎮 Unity 6000.6.7f1 · 📡 protocol 6 · 📜 rules v26 · 👥 2-4 players online · 📅 2026-11-26
+🎮 Unity 6000.6.7f1 · 📡 protocol 6 · 📜 rules v27 · 👥 2-4 players online · 📅 2026-11-29
 
 🔗 Linked to Unity Gaming Services (Relay, Lobby and Friends turned on; Relay region tested: Singapore)
 
@@ -119,9 +119,51 @@ message shares every player's name. A protocol 5 game and a protocol 6 game refu
   ⏱️ The browser has no extra threads, so online waits use Unity's `Awaitable.WaitForSecondsAsync`, never
   `Task.Delay` (a .NET timer that may never fire on the web).
 
+## 📈 How many players can play?
+
+💡 **Short answer: as many as Unity's services and the web host allow.** Nothing is truly unlimited, but nothing in
+the game itself gets slower when more people play.
+
+- 🚫🖥️ **No game server.** Each match runs on the players' own devices. A new match adds no load to any server of
+  ours, because we have none. Relay only passes the small input messages on.
+- 🚪 **Lobby limits are per player**, so they do not shrink when more people play. Each player may, for example,
+  search 1 time per second, create 20 lobbies per minute and update a lobby 60 times per minute. Our game stays well
+  under these (one search every 6-8 s, one room read every 2 s). Lobby searches are filtered by Unity's server, so a
+  search costs the same with 10 players or 1 million.
+- ☁️ **Relay:** 60 allocations, 60 join codes and 60 joins per minute per player. Up to 150 players per host (we use 4).
+  How many matches a region holds at once is **not published**: it is set by Unity's capacity and plan.
+- 🏷️ **Cloud Code (names):** 600 calls per minute per player (we use about 2 per launch). Scripts run for at most 15 s.
+- 💳 **Total traffic for the whole game** (all players together) is **set by Unity's plan** (free tier, then pay as you
+  go). Unity publishes no fixed top number.
+- 🗂️ **The one thing that grows with ALL players:** the name list. It is split into 256 parts. If each part holds
+  2,000 names (the limit our script assumes), the list is full at about 500,000 players. A bigger list needs a server
+  script update (planned in `docs/architecture/netcode/scale-audit-2026-11-29.md`).
+- 🌍 **GitHub Pages:** about **100 GB per month** (a soft limit) and 1 GB per site. Each new visitor downloads the game
+  once. Repeat visits use the browser cache, so they cost almost nothing (a short "nothing changed" check). Past the
+  limit, GitHub may ask us to use a CDN or another host.
+
+🛟 **When a service is busy:**
+
+- ⏳ Quick match shows **"Servers are busy. Retrying in N s..."** and tries again by itself (up to 6 times, about
+  3-4 minutes), then says **"Servers are busy right now"**. SEARCH AGAIN starts over. CANCEL works at any moment.
+- 📈 Every "too many requests" answer makes the game wait **longer each time** (5-10 s, then 10-20 s, up to 1-2 min),
+  with a **random part**, so thousands of players never all come back in the same second.
+- 🎲 Room screens read the room every 2 s **± 15 %**, so players do not all ask at once.
+- ⏱️ Signing in gives up after **20 seconds** with a clear message, so no screen waits forever.
+
+## ⚡ Faster loading (2026-11-29)
+
+- 🖼️ **Instant loading page:** the web page shows the Chibi Clash loading screen at once, before the game finishes
+  downloading.
+- 📝 **HTML first screens:** age and language are asked on simple web screens while the game downloads.
+- 📦 **Content packs on demand:** fighters' and stages' art download in the background after the menu opens.
+- 🤝 **Online waits for all packs.** Quick match, rooms and invites start only when every fighter and stage is
+  downloaded, so every device has exactly the same files before a match.
+
 ## ✅ Testing
 
-🧪 Automatic tests check the network code: **1,863 passing** at the last full run. GitHub runs them on every push too.
+🧪 Automatic tests check the game and network code: **2,131 passing** at the last full run (2026-11-29). GitHub runs
+them on every push too.
 
 - 🔐 known-result tests
 - ⏪ rollback tests

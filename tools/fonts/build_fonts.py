@@ -22,6 +22,10 @@ from fontTools.ttLib import TTFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "Assets", "ChibiClash", "Resources", "Fonts")
+# Full Thai and CJK fonts are web content packs (fonts_<script>, ContentPacks.cs): they live under Content/Fonts.
+# Latin and the tiny <Script>Names subsets stay in Resources (the language picker needs them at once).
+PACKED_OUT = os.path.join(ROOT, "Assets", "ChibiClash", "Content", "Fonts")
+PACKED = {"Hans", "Jpan", "Kore", "Thai"}
 LOC = os.path.join(ROOT, "Assets", "ChibiClash", "Resources", "Loc")
 
 BASIC = [(0x20, 0x7E), (0xA0, 0xFF), (0x2000, 0x206F), (0x3000, 0x303F), (0xFF00, 0xFFEF)]
@@ -188,7 +192,7 @@ def main():
     for script, (stem, lic, spec) in sorted(FAMILIES.items()):
         ext = ".otf" if script in CJK else ".ttf"
         src = os.path.join(dl, stem + "-Regular" + ext)
-        folder = os.path.join(OUT, script)
+        folder = os.path.join(PACKED_OUT if script in PACKED else OUT, script)
         os.makedirs(folder, exist_ok=True)
         dst = os.path.join(folder, stem + "-Regular" + ext)
         if script in CJK:

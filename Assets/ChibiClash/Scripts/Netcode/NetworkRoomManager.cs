@@ -55,10 +55,12 @@ namespace ChibiClash.Netcode
         const float QuickConnectTimeoutSeconds = 8f;
         /// <summary>Quick match: how many times a vanished opponent sends us back into the search before we give up.</summary>
         const int MaxRequeues = 5;
-        /// <summary>Among equally close waiting players, pick randomly from this many so searchers do not all pile on one lobby.</summary>
-        const int SpreadAcross = 3;
-        /// <summary>When the Lobby service says "too many requests" (peak traffic), wait this long (+ random jitter) before searching again.</summary>
-        const float RateLimitBackoffSeconds = 15f;
+        /// <summary>
+        /// Among equally close waiting players, pick randomly from this many so searchers do not all pile on one lobby
+        /// (scale audit 2026-11-29 S7: 3 was too few when thousands search at once).
+        /// </summary>
+        const int SpreadAcross = 8;
+        // "Too many requests" / busy services: exponential back-off with jitter (ChibiBackoff, scale audit S2/S3).
         /// <summary>
         /// Relay connection type: "dtls" (encrypted UDP) on PC; "wss" (secure WebSockets over TCP, Relay ports
         /// 37000-37100) in the browser build, where UDP is not available. Must match the driver ChibiUtpTransport creates
@@ -124,6 +126,9 @@ namespace ChibiClash.Netcode
         string _myCountry = "";   // matchmaking: this device's country code ("" = unknown -> worldwide)
         bool _searching;          // a search is in flight (never two at once: a second join would orphan a lobby)
         int _requeues;            // quick match: opponents that vanished during connect
+        int _throttles;           // Lobby "too many requests" in a row (reset by a successful search)
+        int _busyRetries;         // quick match: busy-service retries this search (reset by a fresh QUICK MATCH)
+        float _heartbeatLogAt;    // heartbeat failures are logged at most every 30 s
 
         /// <summary>
         /// Set by the game: false (e.g. a player under 13) makes every online flow refuse to start. Checked here as well
@@ -335,8 +340,29 @@ namespace ChibiClash.Netcode
             bool stale = _signIn != null && _signIn.IsCompleted &&
                          (_signIn.Result != null || UnityServices.State != ServicesInitializationState.Initialized ||
                           !AuthenticationService.Instance.IsSignedIn);
-            if (_signIn == null || stale) _signIn = SignInOnce();
+            if (_signIn == null || stale) _signIn = WithDeadline(SignInOnce(), ChibiBackoff.SignInTimeoutSeconds);
             return _signIn;
+        }
+
+        /// <summary>
+        /// Sign-in with a deadline (scale audit S1): a stalled network or service can no longer leave a flow, or the
+        /// room buttons, waiting forever. Frame-polled (no timer threads in the Web build). A timed-out attempt returns a
+        /// reason, so the next call starts a fresh one.
+        /// </summary>
+        static async Task<string> WithDeadline(Task<string> work, float seconds)
+        {
+            float deadline = Time.realtimeSinceStartup + seconds;
+            while (!work.IsCompleted)
+            {
+                if (Time.realtimeSinceStartup > deadline)
+                {
+                    // Observe a late fault without a thread-pool hop (WebGL has no threads).
+                    _ = work.ContinueWith(t => { var _ = t.Exception; }, TaskContinuationOptions.ExecuteSynchronously);
+                    return Loc.T("net.sign_in_failed", BusyMessage);
+                }
+                await Task.Yield();
+            }
+            return work.IsFaulted || work.IsCanceled ? Loc.T("net.sign_in_failed", BusyMessage) : work.Result;
         }
 
         static async Task<string> SignInOnce()
@@ -409,8 +435,54 @@ namespace ChibiClash.Netcode
             }
             catch (Exception e)
             {
-                if (flow == _flow) Fail(Loc.T("net.create_failed", Explain(e)));
+                if (flow != _flow) return;
+                // Quick match on a busy Lobby / Relay (429, 5xx, timeout, region full): wait and search again.
+                if (!isPrivate && IsBusy(e))
+                {
+                    _transport?.Dispose();
+                    _transport = null;
+                    _ = BusyRetry(flow);
+                    return;
+                }
+                Fail(IsBusy(e) ? BusyMessage : Loc.T("net.create_failed", Explain(e)));
             }
+        }
+
+        /// <summary>
+        /// True when a service error means "busy, try later" (rate limited, server error, timeout, network, no relay
+        /// free in the region), not a wrong request. See <see cref="ChibiBackoff.IsBusyCode"/>.
+        /// </summary>
+        public static bool IsBusy(Exception e)
+        {
+            for (var x = e; x != null; x = x.InnerException)
+                if (x is RequestFailedException rf && ChibiBackoff.IsBusyCode(rf.ErrorCode)) return true;
+            return false;
+        }
+
+        /// <summary>Player-facing "servers are busy" text (no retry countdown).</summary>
+        public static string BusyMessage => Loc.T("net.busy");
+
+        /// <summary>
+        /// Quick match: a service is busy. Show "Servers are busy, retrying in N s" with a live countdown, wait an
+        /// exponential, jittered time (so thousands of players do not all come back in the same second), then search
+        /// again with the radius already reached. After <see cref="ChibiBackoff.MaxBusyRetries"/> the search stops with a
+        /// clear message (SEARCH AGAIN restarts it). CANCEL works at any moment (the flow id changes).
+        /// </summary>
+        async Task BusyRetry(int flow)
+        {
+            if (_busyRetries >= ChibiBackoff.MaxBusyRetries) { Fail(BusyMessage); return; }
+            float wait = ChibiBackoff.Delay(_busyRetries++, ChibiBackoff.BusyBaseSeconds, ChibiBackoff.BusyCapSeconds, UnityEngine.Random.value);
+            float until = Mathf.Max(Time.unscaledTime + wait, _retryAt);
+            State = ChibiRoomState.Searching;
+            while (Time.unscaledTime < until)
+            {
+                if (this == null || flow != _flow) return;
+                Status = Loc.T("net.busy_retry", ChibiBackoff.ShownSeconds(until - Time.unscaledTime));
+                // Not Task.Delay: no timer thread on WebGL.
+                await Awaitable.WaitForSecondsAsync(Mathf.Clamp(until - Time.unscaledTime, 0.05f, 0.5f));
+            }
+            if (this == null || flow != _flow) return;
+            _ = RunQuickMatch(flow, fresh: false);
         }
 
         // ================================================================== room links (ChibiRoomService)
@@ -533,6 +605,8 @@ namespace ChibiClash.Netcode
                 _searchStart = Time.unscaledTime;
                 _requeues = 0;
                 _retryAt = 0f;
+                _busyRetries = 0;
+                _throttles = 0;
             }
             if (!await SignIn(flow)) return;
             State = ChibiRoomState.Searching;
@@ -540,6 +614,8 @@ namespace ChibiClash.Netcode
             var found = await Search(flow, null);
             if (flow != _flow) { if (found.Lobby != null) _ = LeaveLobby(found.Lobby, false); return; }
             if (found.Lobby != null) { await ConnectAsJoiner(found.Lobby, flow); return; }
+            // Throttled: do not add a lobby while the service is pushing back; wait (jittered) and search again.
+            if (found.Throttled) { await BusyRetry(flow); return; }
             await RunHost(isPrivate: false, flow);   // nobody close enough waits (or we are throttled): let them find us
         }
 
@@ -603,6 +679,7 @@ namespace ChibiClash.Netcode
                     Order = new List<QueryOrder> { new QueryOrder(true, QueryOrder.FieldOptions.Created) },   // longest wait first
                 };
                 found = (await LobbyService.Instance.QueryLobbiesAsync(query))?.Results;
+                _throttles = 0;   // the service answered: back to the normal pace
             }
             catch (LobbyServiceException e) when (e.Reason == LobbyExceptionReason.RateLimited)
             {
@@ -662,10 +739,14 @@ namespace ChibiClash.Netcode
             return default;
         }
 
-        /// <summary>Service is throttling us: stop searching for a while (jittered so many clients do not retry in lock-step).</summary>
+        /// <summary>
+        /// Service is throttling us: stop searching for a while. Exponential with jitter (5-10 s, then 10-20 s, ... up to
+        /// 60-120 s), so when the whole project is throttled the load really drops and clients do not retry in lock-step.
+        /// </summary>
         void BackOff()
         {
-            _retryAt = Mathf.Max(_retryAt, Time.unscaledTime + RateLimitBackoffSeconds + UnityEngine.Random.Range(0f, 5f));
+            float wait = ChibiBackoff.Delay(_throttles++, ChibiBackoff.LobbyBaseSeconds, ChibiBackoff.LobbyCapSeconds, UnityEngine.Random.value);
+            _retryAt = Mathf.Max(_retryAt, Time.unscaledTime + wait);
         }
 
         async Task ConnectAsJoiner(Lobby lobby, int flow)
@@ -852,7 +933,12 @@ namespace ChibiClash.Netcode
         async Task Heartbeat(string lobbyId)
         {
             try { await LobbyService.Instance.SendHeartbeatPingAsync(lobbyId); }
-            catch (Exception e) { Debug.LogWarning("ChibiClash lobby heartbeat: " + Explain(e)); }
+            catch (Exception e)
+            {
+                if (this == null || Time.unscaledTime < _heartbeatLogAt) return;   // rate-limited log (one per 30 s)
+                _heartbeatLogAt = Time.unscaledTime + 30f;
+                Debug.LogWarning("ChibiClash lobby heartbeat: " + Explain(e));
+            }
         }
 
         static async Task LeaveLobby(Lobby lobby, bool isHost)

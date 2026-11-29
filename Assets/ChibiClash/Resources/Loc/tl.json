@@ -498,6 +498,8 @@
   "net.connecting_to": "Kumokonekta sa {0}...",
   "net.sign_in_failed": "Nabigo ang pag-sign in: {0}",
   "net.room_ready": "Handa na ang room na \"{0}\". Ibahagi ang code sa kaibigan mo.",
+  "net.busy": "Abala ang mga server ngayon. Subukan ulit mamaya.",
+  "net.busy_retry": "Abala ang mga server. Susubok ulit sa {0} s...",
   "net.searching_in": "Naghahanap ng manlalaro sa {0}...",
   "net.start_failed": "Hindi masimulan ang laban: {0}",
   "net.host_unreachable": "Hindi maabot ang host: {0}",

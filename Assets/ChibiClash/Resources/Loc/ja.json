@@ -498,6 +498,8 @@
   "net.connecting_to": "{0} に接続中...",
   "net.sign_in_failed": "サインイン失敗：{0}",
   "net.room_ready": "ルーム「{0}」の準備ができました。フレンドにコードを共有しましょう。",
+  "net.busy": "サーバーが混み合っています。少し待ってからもう一度お試しください。",
+  "net.busy_retry": "サーバーが混雑中。{0} 秒後に再試行...",
   "net.searching_in": "{0}のプレイヤーを検索中...",
   "net.start_failed": "対戦を開始できませんでした：{0}",
   "net.host_unreachable": "ホストに接続できませんでした：{0}",

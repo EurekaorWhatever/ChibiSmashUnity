@@ -498,6 +498,8 @@
   "net.connecting_to": "Connessione a {0}...",
   "net.sign_in_failed": "Accesso non riuscito: {0}",
   "net.room_ready": "La stanza \"{0}\" è pronta. Condividi il codice con il tuo amico.",
+  "net.busy": "I server sono occupati. Riprova tra un momento.",
+  "net.busy_retry": "Server occupati. Nuovo tentativo tra {0} s...",
   "net.searching_in": "Cerco giocatori in: {0}...",
   "net.start_failed": "Impossibile avviare la sfida: {0}",
   "net.host_unreachable": "Impossibile raggiungere l'host: {0}",

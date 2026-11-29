@@ -498,6 +498,8 @@
   "net.connecting_to": "Connexion à {0}...",
   "net.sign_in_failed": "Échec de la connexion : {0}",
   "net.room_ready": "Le salon « {0} » est prêt. Partage le code avec ton ami.",
+  "net.busy": "Les serveurs sont occupés. Réessayez dans un instant.",
+  "net.busy_retry": "Serveurs occupés. Nouvel essai dans {0} s...",
   "net.searching_in": "Recherche de joueurs dans {0}...",
   "net.start_failed": "Impossible de lancer le combat : {0}",
   "net.host_unreachable": "Impossible de joindre l'hôte : {0}",

@@ -498,6 +498,8 @@
   "net.connecting_to": "Verbinde mit {0}...",
   "net.sign_in_failed": "Anmeldung fehlgeschlagen: {0}",
   "net.room_ready": "Raum „{0}“ ist bereit. Teile den Code mit deinem Freund.",
+  "net.busy": "Die Server sind gerade ausgelastet. Bitte versuche es gleich noch einmal.",
+  "net.busy_retry": "Server ausgelastet. Neuer Versuch in {0} s...",
   "net.searching_in": "Suche Spieler in {0}...",
   "net.start_failed": "Kampf konnte nicht starten: {0}",
   "net.host_unreachable": "Host nicht erreichbar: {0}",

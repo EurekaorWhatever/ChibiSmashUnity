@@ -498,6 +498,8 @@
   "net.connecting_to": "Bağlanılıyor: {0}...",
   "net.sign_in_failed": "Giriş başarısız: {0}",
   "net.room_ready": "\"{0}\" odası hazır. Kodu arkadaşınla paylaş.",
+  "net.busy": "Sunucular şu an yoğun. Lütfen biraz sonra tekrar dene.",
+  "net.busy_retry": "Sunucular yoğun. {0} sn içinde yeniden deneniyor...",
   "net.searching_in": "Oyuncu aranıyor: {0}...",
   "net.start_failed": "Dövüş başlatılamadı: {0}",
   "net.host_unreachable": "Ev sahibine ulaşılamadı: {0}",

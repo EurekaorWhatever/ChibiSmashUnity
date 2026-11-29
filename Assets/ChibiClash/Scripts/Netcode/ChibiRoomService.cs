@@ -131,6 +131,9 @@ namespace ChibiClash.Netcode
         int _passive;
         float _pollAt, _heartbeatAt, _listAt = -999f, _launchStarted, _goPublishedAt;
         bool _polling, _guestJoining;
+        /// <summary>Room polls answered "too many requests" in a row (drives the exponential back-off).</summary>
+        int _pollThrottles;
+        float _pollLogAt;
         string _baselineGo = "", _lastGuestNonce = "", _myStartNonce = "", _myAck = "", _publishedGo = "";
         /// <summary>PlayerId whose start press <see cref="_lastGuestNonce"/> belongs to (presses are keyed by player, not seat).</summary>
         string _lastGuestId = "";
@@ -452,7 +455,7 @@ namespace ChibiClash.Netcode
                 Apply(lobby);
             }
             catch (LobbyServiceException e) when (e.Reason == LobbyExceptionReason.LobbyNotFound) { if (id == CurrentId) RoomGone(); }
-            catch (Exception e) { SetStatus(Loc.T("net.update_failed", NetworkRoomManager.Explain(e)), true); }
+            catch (Exception e) { SetStatus(NetworkRoomManager.IsBusy(e) ? NetworkRoomManager.BusyMessage : Loc.T("net.update_failed", NetworkRoomManager.Explain(e)), true); }
         }
 
         /// <param name="locked">Also lock (true) or unlock (false) the Lobby; null leaves it as it is (SEC-001).</param>
@@ -467,7 +470,9 @@ namespace ChibiClash.Netcode
             }
             catch (Exception e)
             {
-                if (what != null) SetStatus(Loc.T("net.could_not_what", Loc.T(what), NetworkRoomManager.Explain(e)), true);
+                if (what != null)
+                    SetStatus(Loc.T("net.could_not_what", Loc.T(what),
+                                    NetworkRoomManager.IsBusy(e) ? NetworkRoomManager.BusyMessage : NetworkRoomManager.Explain(e)), true);
                 return false;
             }
         }
@@ -604,6 +609,8 @@ namespace ChibiClash.Netcode
             try
             {
                 var lobby = await LobbyService.Instance.GetLobbyAsync(CurrentId);
+                _pollThrottles = 0;   // the service answered: normal pace again
+                if (Status == NetworkRoomManager.BusyMessage) SetStatus("", false);
                 Apply(lobby);
                 if (Current == null) return;
                 if (!Synced)
@@ -658,8 +665,14 @@ namespace ChibiClash.Netcode
                 }
             }
             catch (LobbyServiceException e) when (e.Reason == LobbyExceptionReason.LobbyNotFound) { RoomGone(); }
-            catch (LobbyServiceException e) when (e.Reason == LobbyExceptionReason.RateLimited) { _pollAt = Time.unscaledTime + 6f; }
-            catch (Exception e) { Debug.LogWarning("ChibiClash room poll: " + NetworkRoomManager.Explain(e)); }
+            catch (LobbyServiceException e) when (e.Reason == LobbyExceptionReason.RateLimited)
+            {
+                // Scale audit S2/S5: exponential + jitter (2-4 s, 4-8 s, ... 30-60 s), reset by the next good read.
+                _pollAt = Time.unscaledTime + ChibiBackoff.Delay(_pollThrottles++, ChibiBackoff.RoomPollBaseSeconds,
+                                                                 ChibiBackoff.RoomPollCapSeconds, UnityEngine.Random.value);
+                if (_pollThrottles >= 3 && !StatusIsError) SetStatus(NetworkRoomManager.BusyMessage, false);
+            }
+            catch (Exception e) { LogPoll("ChibiClash room poll: " + NetworkRoomManager.Explain(e)); }
             finally { _polling = false; }
         }
 
@@ -695,7 +708,8 @@ namespace ChibiClash.Netcode
 
             if (allowed && CurrentId.Length > 0 && !inMatch && now >= _pollAt)
             {
-                _pollAt = now + PollSeconds;
+                // +/- 15 % so the members of a room (and all rooms) drift apart instead of reading in the same second.
+                _pollAt = now + ChibiBackoff.Jitter(PollSeconds, ChibiBackoff.PollSpread, UnityEngine.Random.value);
                 _ = Poll();
             }
         }
@@ -704,6 +718,14 @@ namespace ChibiClash.Netcode
         {
             try { await LobbyService.Instance.SendHeartbeatPingAsync(id); }
             catch (Exception) { /* closed: the next poll / refresh notices */ }
+        }
+
+        /// <summary>Poll failures are logged at most once per 30 s (a dead network would log every 2 s otherwise).</summary>
+        void LogPoll(string msg)
+        {
+            if (Time.unscaledTime < _pollLogAt) return;
+            _pollLogAt = Time.unscaledTime + 30f;
+            Debug.LogWarning(msg);
         }
 
         void SetStatus(string s, bool error)

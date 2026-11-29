@@ -131,4 +131,27 @@ ask for a CDN. Fix needs a different host or a CDN in front (money or another se
 
 ## 4. Fix log
 
-(Filled in once the code changes land.)
+No gameplay rule, simulation or wire-format change: protocol stays 6, rules stay v27 (no version bump needed).
+
+| Finding | Fix | Where |
+|---|---|---|
+| all | New pure helper `ChibiBackoff`: `Delay` (exponential, equal jitter, cap), `Jitter` (+/- spread), `IsBusyCode` (x429, x408, x500/502/503/504, x998, Relay 15010 "no suitable relay"), `ShownSeconds`. Policy numbers are its constants (Lobby 10 s base / 120 s cap, room poll 4 / 60, busy 6 / 60, 6 busy retries, 20 s sign-in deadline, 15 % poll spread) | `Assets/ChibiClash/Scripts/Netcode/ChibiBackoff.cs` |
+| S1 | Sign-in wrapped in a frame-polled 20 s deadline; a timeout returns "Sign-in failed: servers are busy", the next call retries fresh | `NetworkRoomManager.cs:343`, `:352` |
+| S2 | Quick-match `BackOff` is exponential + jitter, reset after a successful query | `NetworkRoomManager.cs:746`, `:682` |
+| S2 | Invite poll back-off exponential + jitter, reset after a good query | `ChibiNameInvites.cs:299` |
+| S2/S5 | Room poll back-off exponential + jitter, reset after a good read; shows "servers busy" after 3 throttles in a row and clears it on recovery; poll interval jittered +/- 15 %; poll failures logged at most every 30 s | `ChibiRoomService.cs:612`, `:671`, `:712`, `:724` |
+| S3 | Quick match: a busy Lobby / Relay error while hosting, or a throttled search, now goes to `BusyRetry`: "Servers are busy. Retrying in N s..." with a live countdown, bounded at 6 retries, then "Servers are busy right now". CANCEL still works (flow id) | `NetworkRoomManager.cs:440`, `:455`, `:471`, `:618` |
+| S6 | Room updates show the busy message instead of raw "Rate limit" text | `ChibiRoomService.cs:458`, `:475` |
+| S7 | `SpreadAcross` 3 -> 8 | `NetworkRoomManager.cs:62` |
+| S8 | Heartbeat failure log rate-limited (30 s) | `NetworkRoomManager.cs:939` |
+| text | New keys `net.busy`, `net.busy_retry` in all 16 tables | `Assets/ChibiClash/Resources/Loc/*.json` |
+
+Not changed on purpose:
+- Heartbeat intervals (15 s rooms and quick match, 25 / 30.5 s beacon): each client's phase already differs (it
+  starts when that player hosts), and jitter could push two room heartbeats closer than the assumed 5-per-30-s limit.
+- Rollback numbers (S9): already inside the window at 150 ms RTT, so no change.
+- Cloud Code / Cloud Save (S4): needs a server data migration. Recommended plan is in S4.
+
+Tests: `Assets/Tests/EditMode/Editor/ChibiBackoffTests.cs` (11 tests, fixed random inputs, no RNG).
+`python -P tools/ci/compile_check.py`: Assembly-CSharp OK (0 errors), Assembly-CSharp-Editor OK (0 errors).
+The new tests have not been run in Unity yet (the editor belongs to the lead's session).
