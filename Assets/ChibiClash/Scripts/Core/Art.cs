@@ -7,7 +7,7 @@ namespace ChibiClash
     {
         static Texture2D solidTex, circleTex, ringTex, softTex, roundedTex, bubbleTex;
         static UnityEngine.Sprite square, circle, ring, soft, rounded, bubble;
-        static Material spriteMat, particleMat;
+        static Material spriteMat, particleMat, fighterMat;
 
         public static Texture2D SolidTex => solidTex ? solidTex : (solidTex = MakeSolid());
         public static Texture2D CircleTex => circleTex ? circleTex : (circleTex = MakeCircle(128, 0f));
@@ -28,6 +28,23 @@ namespace ChibiClash
         /// <example><code>shieldSr.sprite = Art.Bubble;</code></example>
         public static UnityEngine.Sprite Bubble => bubble ? bubble : (bubble = Make(BubbleTex));
         public static UnityEngine.Sprite Rounded => rounded ? rounded : (rounded = Make(RoundedTex));
+
+        /// <summary>
+        /// Material for the fighters' drawn body art: "ChibiClash/SpriteSmooth" (Resources/Fx), which filters the sheet
+        /// when it is drawn smaller than its texels, so the eyes, eyebrows, nose and mouth stay visible in fights and the
+        /// outline does not shimmer. Same look as <see cref="SpriteMat"/> at 1:1. Falls back to it if the shader is missing.
+        /// </summary>
+        /// <example><code>bodyRenderer.sharedMaterial = Art.FighterMat;</code></example>
+        public static Material FighterMat
+        {
+            get
+            {
+                if (fighterMat) return fighterMat;
+                var sh = Shader.Find("ChibiClash/SpriteSmooth");
+                fighterMat = sh != null ? new Material(sh) { name = "ChibiFighterSmooth" } : SpriteMat;
+                return fighterMat;
+            }
+        }
 
         public static Material SpriteMat
         {

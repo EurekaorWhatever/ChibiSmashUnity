@@ -335,5 +335,37 @@ namespace ChibiClash.Tests
             Assert.IsTrue(has(clip), id + ": " + clip + ".png not delivered yet");
             Assert.AreEqual(clip, resolved, id + " " + state);
         }
-    }
+    
+        // ---- run kept through a turn-around (smoothness audit 2026-11-29, finding 7)
+
+        [Test]
+        public void TurnAround_TwoTicksAtZeroSpeed_KeepsRun()
+        {
+            float grace = 0f, dt = 1f / 60f;
+            var a = FightClips.KeepRunThroughTurn(FightAnimState.Idle, FightAnimState.Run, ref grace, dt);
+            var b = FightClips.KeepRunThroughTurn(FightAnimState.Idle, a, ref grace, dt);
+            Assert.AreEqual(FightAnimState.Run, a);
+            Assert.AreEqual(FightAnimState.Run, b);
+        }
+
+        [Test]
+        public void RealStop_AfterGrace_GoesIdle_AndTheNextRunGetsGraceAgain()
+        {
+            float grace = 0f, dt = 1f / 60f;
+            var st = FightAnimState.Run;
+            for (int i = 0; i < 4; i++) st = FightClips.KeepRunThroughTurn(FightAnimState.Idle, st, ref grace, dt);
+            Assert.AreEqual(FightAnimState.Idle, st, "a real stop shows idle after 3 ticks");
+            st = FightClips.KeepRunThroughTurn(FightAnimState.Run, st, ref grace, dt);
+            st = FightClips.KeepRunThroughTurn(FightAnimState.Idle, st, ref grace, dt);
+            Assert.AreEqual(FightAnimState.Run, st, "the timer resets when running again");
+        }
+
+        [Test]
+        public void TurnAround_OtherStates_TakeOverAtOnce()
+        {
+            float grace = 0f;
+            Assert.AreEqual(FightAnimState.Rise, FightClips.KeepRunThroughTurn(FightAnimState.Rise, FightAnimState.Run, ref grace, 1f / 60f));
+            Assert.AreEqual(FightAnimState.Hitstun, FightClips.KeepRunThroughTurn(FightAnimState.Hitstun, FightAnimState.Run, ref grace, 1f / 60f));
+        }
+}
 }

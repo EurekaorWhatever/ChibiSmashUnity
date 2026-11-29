@@ -125,7 +125,7 @@ namespace ChibiClash
             go.transform.SetParent(body, false);
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = art;
-            sr.sharedMaterial = Art.SpriteMat;
+            sr.sharedMaterial = Art.FighterMat;   // filtered minification: faces readable at fight size (2026-11-29)
             sr.sortingOrder = sortBase + 2;
             bool plain = skin == null || skin.id.EndsWith("_default");
             sr.color = plain ? Color.white : Color.Lerp(Color.white, skin.body, 0.3f);
@@ -712,6 +712,9 @@ namespace ChibiClash
         void TickSheetOnly(float dt, Vector2 velocity, bool grounded, bool blocking, FightFlags flags)
         {
             var st = FightClips.StateOf(victory, flags, grounded, blocking, velocity, fightState);
+            // Turning around passes the speed through zero for a tick or two: keep the run cycle through that instead of
+            // flashing the idle pose and restarting the run (smoothness audit 2026-11-29, finding 7).
+            st = FightClips.KeepRunThroughTurn(st, fightState, ref runGraceT, dt);
             fightState = st;
             if (hurtPending)
             {
@@ -758,6 +761,7 @@ namespace ChibiClash
         float oneShotT, oneShotDur, lockT;
         string clipName;
         float clipT;
+        float runGraceT;   // seconds the fighter has read as Idle while the run cycle is kept (FightClips.KeepRunThroughTurn)
         bool victory, wasGrounded = true;
         float landT, hurtT, breatheT;
 

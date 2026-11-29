@@ -28,13 +28,41 @@ namespace ChibiClash
         /// frames [0, strike) play over the startup, [strike, recover) over the active window, the rest over the
         /// recovery, so the strike frame lands exactly on the first active frame. Holds the last frame afterwards.
         /// </summary>
-        public Sprite FramePhased(float t, float startup, float active, float recovery)
+        public Sprite FramePhased(float t, float startup, float active, float recovery) =>
+            frames[PhasedIndex(t, startup, active, recovery, strikeFrame, recoverFrame, frames.Length)];
+
+        /// <summary>
+        /// Startup drawings per second above which a 60 Hz display cannot show every wind-up drawing (the sim's tick
+        /// rate): <see cref="PhasedIndex"/> then picks the nearest drawing instead of the one that started last.
+        /// </summary>
+        public const float CompressedStartupRate = 60f;
+
+        /// <summary>
+        /// Frame index behind <see cref="FramePhased"/> (pure, for tests): frames [0, <paramref name="strike"/>) over the
+        /// startup, [strike, <paramref name="recover"/>) over the active window, the rest over the recovery; the strike
+        /// frame lands exactly on the first active frame, the last frame holds afterwards.
+        /// <para>
+        /// A startup squeezed faster than <see cref="CompressedStartupRate"/> (a 5-tick startup over 6 drawings) cannot
+        /// show every drawing at 60 Hz, and the plain floor pick then always drops the last one, the smear drawn right
+        /// before the strike (wind-up 1, 2, 3, 4, strike). Only in that case the nearest drawing is picked, capped below
+        /// the strike (1, 2, 4, smear, strike): the same number of frames on screen, the strike still exactly on the
+        /// first active frame, and the motion-blur pose that sells the speed is no longer lost. Startups that are not
+        /// squeezed keep the plain floor pick, so their timing is unchanged.
+        /// </para>
+        /// </summary>
+        public static int PhasedIndex(float t, float startup, float active, float recovery, int strike, int recover, int count)
         {
+            if (count <= 0) return 0;
             float u;
-            if (t < startup) u = startup > 0f ? t / startup * strikeFrame : strikeFrame;
-            else if (t < startup + active) u = strikeFrame + (t - startup) / Mathf.Max(1e-4f, active) * (recoverFrame - strikeFrame);
-            else u = recoverFrame + (t - startup - active) / Mathf.Max(1e-4f, recovery) * (frames.Length - recoverFrame);
-            return frames[Mathf.Clamp(Mathf.FloorToInt(u), 0, frames.Length - 1)];
+            if (t < startup)
+            {
+                u = startup > 0f ? t / startup * strike : strike;
+                if (startup > 0f && strike > 1 && strike / startup > CompressedStartupRate)
+                    u = Mathf.Min(u + 0.5f, strike - 1);   // nearest pre-strike drawing; never the strike frame early
+            }
+            else if (t < startup + active) u = strike + (t - startup) / Mathf.Max(1e-4f, active) * (recover - strike);
+            else u = recover + (t - startup - active) / Mathf.Max(1e-4f, recovery) * (count - recover);
+            return Mathf.Clamp(Mathf.FloorToInt(u), 0, count - 1);
         }
 
         /// <summary>Frame at time <paramref name="t"/> seconds (wraps when looping, otherwise holds the last frame).</summary>

@@ -131,6 +131,26 @@ namespace ChibiClash
             return Mathf.Abs(velocity.x) > RunSpeed ? FightAnimState.Run : FightAnimState.Idle;
         }
 
+        /// <summary>Seconds a grounded fighter may read as standing still before Run drops to Idle (3 game ticks).</summary>
+        public const float RunGraceSeconds = 3f / 60f;
+
+        /// <summary>
+        /// Keeps <see cref="FightAnimState.Run"/> for up to <see cref="RunGraceSeconds"/> when the state drops straight
+        /// from Run to Idle (a turn-around crosses zero speed), so the run cycle neither restarts nor flashes the idle pose.
+        /// Any other state (jump, guard, hit, ...) takes over at once. <paramref name="graceT"/> is the caller's timer.
+        /// </summary>
+        /// <example><code>st = FightClips.KeepRunThroughTurn(st, previous, ref runGraceT, dt);</code></example>
+        public static FightAnimState KeepRunThroughTurn(FightAnimState next, FightAnimState previous, ref float graceT, float dt)
+        {
+            if (next == FightAnimState.Idle && previous == FightAnimState.Run)
+            {
+                graceT += dt;
+                if (graceT < RunGraceSeconds) return FightAnimState.Run;
+            }
+            if (next != FightAnimState.Idle) graceT = 0f;
+            return next;
+        }
+
         /// <summary>
         /// Sheet clip for state <paramref name="s"/>: the first candidate <paramref name="has"/> accepts. For Ultimate,
         /// <paramref name="moveFallback"/> (a Move_ clip, e.g. the character's fsmash) is tried before Idle_Sheet.
