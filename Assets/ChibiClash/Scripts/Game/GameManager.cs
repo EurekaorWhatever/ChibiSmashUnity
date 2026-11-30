@@ -577,12 +577,23 @@ namespace ChibiClash
             wipePrepare = prepare;
             wipeSwapped = false;
             wipeCaption = caption;
+            wipeCoveredAt = -1f;
         }
+
+        /// <summary>
+        /// The VS screen ("KAIA VS BRUNA") stays fully on screen this long after it slides in, then slides out (user
+        /// 2026-11-30: slide in from the left, about 2 s, slide out to the right, smooth and clean). Loading and the match
+        /// build happen inside this hold, while the picture is still; it is longer only if they are not done yet.
+        /// </summary>
+        const float VsHoldSeconds = 2.0f;
+        float wipeCoveredAt = -1f;
+        bool vsHolding;   // the match is built and paused behind the VS picture until VsHoldSeconds
 
         void UpdateWipe()
         {
             if (wipeStart < 0f) return;
             float t = (Time.unscaledTime - wipeStart) / WipeTime;
+            if (t >= 0.5f && wipeCoveredAt < 0f) wipeCoveredAt = Time.unscaledTime;
             if (!wipeSwapped && t >= 0.5f && wipePrepare != null)
             {
                 // Hold the wipe fully covered (t = 0.5) while the preparation runs, one budgeted slice per frame. The
@@ -602,13 +613,34 @@ namespace ChibiClash
                 // Perf: the action may block (match build + asset preload, ~0.2-0.6 s). Push the wipe's clock forward by
                 // that time so the reveal half still plays in full instead of the wipe vanishing on the next frame.
                 if (wipeStart >= 0f) wipeStart += Time.realtimeSinceStartup - t0;
+                // VS screen: the match is built now, inside the hold, but stays paused behind the still picture so its
+                // READY intro starts as the screen slides out (not behind it).
+                if (!string.IsNullOrEmpty(wipeCaption) && match != null && page == Page.Match && !match.Online)
+                {
+                    match.SetPaused(true);
+                    vsHolding = true;
+                }
             }
-            if (t >= 1f) wipeStart = -1f;
+            if (vsHolding)
+            {
+                if (Time.unscaledTime < wipeCoveredAt + VsHoldSeconds && match != null)
+                {
+                    wipeStart = Time.unscaledTime - 0.5f * WipeTime;   // keep the VS picture still
+                    return;
+                }
+                vsHolding = false;
+                if (match != null) match.SetPaused(false);
+                wipeStart = Time.unscaledTime - 0.5f * WipeTime;      // slide out from here, on a light frame
+                return;
+            }
+            if (t >= 1f) { wipeStart = -1f; wipeCoveredAt = -1f; }
         }
 
         void CancelWipe()
         {
             wipeStart = -1f;
+            wipeCoveredAt = -1f;
+            vsHolding = false;
             wipeAction = null;
             wipePrepare = null;
             matchLoad = null;
@@ -626,7 +658,17 @@ namespace ChibiClash
             TearDownMatch();
             ChibiMatch.ReleaseUnusedSheets(pending.cls[0], pending.cls[1]);
             matchLoad = null;
+            float build0 = Time.realtimeSinceStartup;
             match = ChibiMatch.Create(this, pending);
+            if (vsT0 > 0f && vsSheets > 0f)
+            {
+                // One line per fight: where the VS screen's time went (web console too). User 2026-11-30: VS must take 2-3 s.
+                float now = Time.realtimeSinceStartup;
+                Debug.Log("[Match] VS screen " + Mathf.RoundToInt((now - vsT0) * 1000f) + " ms: download " +
+                          Mathf.RoundToInt((vsDownload - vsT0) * 1000f) + ", sheets " + Mathf.RoundToInt((vsSheets - vsDownload) * 1000f) +
+                          ", build " + Mathf.RoundToInt((now - build0) * 1000f) + " (" + ChibiMatch.LastBuildTimes + "), waiting " + Mathf.RoundToInt((build0 - vsSheets) * 1000f));
+            }
+            vsT0 = -1f;
             page = Page.Match;
             pageSince = Time.unscaledTime;
             resultsSeen = false;
@@ -639,7 +681,9 @@ namespace ChibiClash
         /// <summary>VS AI picks its opponent here (so the wipe caption shows it), then the wipe starts the match.</summary>
         void LaunchMatch()
         {
-            PickAiFighter();   // VS AI: a new random opponent every fight (rematches too)
+            if (!aiPrePicked) PickAiFighter();   // VS AI: a new random opponent every fight (rematches too)
+            aiPrePicked = false;                 // the pick made on the select screen counts for this fight only
+            vsT0 = Time.realtimeSinceStartup; vsDownload = vsSheets = -1f;
             Wipe(VersusCaption(), StartMatch, PrepareMatch);
         }
 
@@ -676,10 +720,12 @@ namespace ChibiClash
                     return true;
                 }
                 matchLoad = new MatchAssetLoader(pending.cls[0], pending.cls[1]);
+                vsDownload = Time.realtimeSinceStartup;
                 return false;
             }
             if (!matchLoad.Step(MatchAssetLoader.CoveredFrameBudget)) return false;
             matchLoad = null;
+            vsSheets = Time.realtimeSinceStartup;
             return true;
         }
 
@@ -816,6 +862,9 @@ namespace ChibiClash
 
         /// <summary>The player came through the VS AI screen (automation's QuickMatch passes an exact opponent instead).</summary>
         bool aiPicksItself;
+        /// <summary>VS AI opponent already chosen when the select screen opened (so its sheets load while the player picks).</summary>
+        bool aiPrePicked;
+        float vsT0 = -1f, vsDownload = -1f, vsSheets = -1f;   // VS screen timing (see StartMatch)
 
         /// <summary>VS AI: you against the computer (not training, not local versus).</summary>
         bool VsAi => pending.cpu[1] && !pending.cpu[0] && !pending.training;

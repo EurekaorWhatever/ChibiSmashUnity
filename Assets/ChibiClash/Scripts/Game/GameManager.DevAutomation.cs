@@ -121,6 +121,26 @@ namespace ChibiClash
             LaunchMatch();
         }
 
+        /// <summary>Open the Vs CPU character select screen like the menu does (the CPU picks itself, hidden).</summary>
+        public void DevOpenVsCpuSelect()
+        {
+            if (!DevAutomationAllowed) return;
+            DevPrepareOnlinePlayer("DevPlayer");
+            FinishLoadingNow();
+            pending.cpu[0] = false; pending.cpu[1] = true; pending.training = false;
+            arcade = false;
+            aiPicksItself = true;
+            Enter(Page.Select);
+        }
+
+        /// <summary>True when both fighters of the next fight have every sheet loaded (select-screen warm-up done).</summary>
+        public bool DevPairWarm() =>
+            SpriteAnimLibrary.IsPreloaded(CharacterRoster.Of(pending.cls[0]).Id) &&
+            SpriteAnimLibrary.IsPreloaded(CharacterRoster.Of(pending.cls[1]).Id);
+
+        /// <summary>Press FIGHT from the select screen (the same LaunchMatch the screen calls).</summary>
+        public void DevFight() { if (DevAutomationAllowed) LaunchMatch(); }
+
         /// <summary>From inside our room: invite a player by in-game name, like the INVITE button.</summary>
         public void DevInvite(string friendName)
         {

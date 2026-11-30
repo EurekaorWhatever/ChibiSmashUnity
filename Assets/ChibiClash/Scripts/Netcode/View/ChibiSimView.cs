@@ -222,6 +222,10 @@ namespace ChibiClash.Netcode
         /// <param name="skins">Per-player skins (the profile's equipped skins); null = class defaults (test match).</param>
         /// <param name="weapons">Per-player weapon variants; null = variant 0.</param>
         /// <example><code>view.Begin(loop, cfg);</code></example>
+        /// <summary>Where the last <see cref="Begin"/> spent its time (ms), for the "[Match] VS screen" log line.</summary>
+        public static string BeginTimes = "";
+        static string Ms(float s) => Mathf.RoundToInt(s * 1000f).ToString();
+
         public void Begin(IChibiSimFeed loop, in ChibiMatchConfig cfg, Skin[] skins = null, WeaponDef[] weapons = null)
         {
             _loop = loop;
@@ -230,14 +234,18 @@ namespace ChibiClash.Netcode
             _seen.CopyFrom(state);
             _n = ChibiSimEvents.Fighters(state);
 
+            float b0 = Time.realtimeSinceStartup;
             Fx.Init(transform);
+            float b1 = Time.realtimeSinceStartup;
             // Stage chosen by cfg.Stage (0..2 classic, 3..7 the map design sheet); sim Y 0 maps to _stage.groundY.
             _stage = StageBuilder.Build(cfg.Stage, transform);
             // Design stages move platforms and play stage events from the displayed sim state (read-only).
             if (_stage.design != null) _stage.design.Bind(() => _loop != null ? _loop.State : null);
+            float b2 = Time.realtimeSinceStartup;
             // Cinematic post FX (bloom, stage grade, vignette, KO / ult punches); off when the player disabled it.
             ChibiPostFx.Attach(transform, cfg.Stage, () => _loop != null ? _loop.State : null);
             ChibiBladeTrails.Attach(transform, GroundY, () => _loop != null ? _loop.State : null);   // [blade-trails hook] HDR blade ribbons, hit sparks, muzzle flares, afterimages (reads state only)
+            float b3 = Time.realtimeSinceStartup;
 
             for (int i = 0; i < _n; i++)
             {
@@ -265,6 +273,8 @@ namespace ChibiClash.Netcode
             }
 
             // One Glow + Core pair per pool slot, created once; Configure re-skins it when the slot's identity changes.
+            float b4 = Time.realtimeSinceStartup;
+            BeginTimes = "fx " + Ms(b1 - b0) + ", stage " + Ms(b2 - b1) + ", post/trails " + Ms(b3 - b2) + ", fighters " + Ms(b4 - b3);
             _proj = new ProjVis[state.Proj.Length];
             for (int i = 0; i < _proj.Length; i++)
             {

@@ -179,6 +179,7 @@ namespace ChibiClash
                 // config (and hash) is exactly the old one.
                 SimConfig = WithPlayers(SimConfig, Config, n);
             }
+            float t0 = Time.realtimeSinceStartup;
             var src = new IChibiInputSource[n];
             for (int i = 0; i < n; i++)
             {
@@ -188,13 +189,21 @@ namespace ChibiClash
             }
             // The profile owner (P1) is shown by their chosen name; P2 / CPU keep their labels.
             if (!_cpu[0] && GM != null && GM.Save != null) _names[0] = ChibiSocialRules.CleanSavedName(GM.Save.playerName);
+            float t1 = Time.realtimeSinceStartup;
             _local = gameObject.AddComponent<ChibiLocalLoop>();
             if (n == 2) _local.Begin(SimConfig, src[0], src[1], recordReplay: true);
             else _local.Begin(SimConfig, src, recordReplay: false);   // the replay format holds 2 streams (Phase 3)
             Feed = _local;
             LocalPlayer = 0;
+            float t2 = Time.realtimeSinceStartup;
             BuildView();
+            float t3 = Time.realtimeSinceStartup;
+            LastBuildTimes = "inputs " + Mathf.RoundToInt((t1 - t0) * 1000f) + ", sim " + Mathf.RoundToInt((t2 - t1) * 1000f) +
+                             ", view " + Mathf.RoundToInt((t3 - t2) * 1000f) + " [" + ChibiSimView.BeginTimes + "]";
         }
+
+        /// <summary>Where the last offline match build spent its time (ms), for the "[Match] VS screen" log line.</summary>
+        public static string LastBuildTimes = "";
 
         /// <summary>The sim config with fighters 2..n-1, the player count and the mode from <paramref name="mc"/>.</summary>
         static ChibiMatchConfig WithPlayers(ChibiMatchConfig c, MatchConfig mc, int n)

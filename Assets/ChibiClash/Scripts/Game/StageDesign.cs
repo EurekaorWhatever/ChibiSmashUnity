@@ -1,5 +1,6 @@
 using System;
 using ChibiClash.Netcode;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ChibiClash
@@ -146,9 +147,50 @@ namespace ChibiClash
             };
         }
 
+        // ---------------------------------------------------------------- warm-up (select screen)
+
+        /// <summary>Every art file a design stage may use (missing ones simply load as null).</summary>
+        static IEnumerable<string> ArtPaths(int stage)
+        {
+            int k = stage - ChibiStageTable.Mountain;
+            string dir = "Stages/" + Ids[k] + "/";
+            foreach (var n in new[] { "Far", "Mid", "Backdrop", "Full", "Plat_MAIN", "Foreground",
+                                      "Haz_PillarLeft", "Haz_PillarRight", "Haz_Ember", "Haz_BirdSilhouette", "Haz_BirdSwipe", "Haz_Whale" })
+                yield return dir + n;
+            foreach (var n in PlatNames[k]) yield return dir + "Plat_" + n;
+        }
+
+        static readonly Dictionary<string, Sprite> warmed = new Dictionary<string, Sprite>();
+        static int warmedStage = -1;
+        static IEnumerator<string> warmNext;
+
+        /// <summary>
+        /// Loads the art of design stage <paramref name="stage"/> a few files per call (up to <paramref name="budgetSeconds"/>
+        /// of real time, at least one file), so building it behind the VS screen only reuses them. Loading 8-12 full-screen
+        /// layers in one go took ~1.6 s there (user 2026-11-30: the VS screen must take 2-3 s). Only one stage is kept:
+        /// switching stage drops the previous one's references. Returns true when done (or the stage is not a design stage
+        /// or its pack is not downloaded yet, so a caller never waits on it).
+        /// </summary>
+        /// <example><code>ChibiDesignStage.WarmStep(pending.stage, 0.008f);</code></example>
+        public static bool WarmStep(int stage, float budgetSeconds)
+        {
+            if (!IsDesign(stage) || !ContentPacks.IsReady(ContentPacks.StagePackOfSim(stage))) return true;
+            if (stage != warmedStage) { warmed.Clear(); warmedStage = stage; warmNext = ArtPaths(stage).GetEnumerator(); }
+            if (warmNext == null) return true;
+            float until = Time.realtimeSinceStartup + budgetSeconds;
+            do
+            {
+                if (!warmNext.MoveNext()) { warmNext = null; return true; }
+                string path = warmNext.Current;
+                var sp = ContentPacks.Load<Sprite>(path);
+                if (sp != null) { warmed[path] = sp; _ = sp.texture.width; }
+            } while (Time.realtimeSinceStartup < until);
+            return false;
+        }
+
         static SpriteRenderer Sprite(Transform root, string path, int order)
         {
-            var sp = ContentPacks.Load<Sprite>(path);   // null until the stage pack is loaded: the layer is simply skipped
+            if (!warmed.TryGetValue(path, out var sp) || sp == null) sp = ContentPacks.Load<Sprite>(path);   // null until the stage pack is loaded: the layer is simply skipped
             if (sp == null) return null;
             var go = new GameObject(path.Substring(path.LastIndexOf('/') + 1));
             go.transform.SetParent(root, false);

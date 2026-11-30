@@ -51,6 +51,9 @@ namespace ChibiClash
                 pending.weapon[i] = Mathf.Clamp(pending.weapon[i], 0, WeaponDef.ForClass(pending.cls[i]).Count - 1);
             }
             if (HiddenRival) slotState[1] = SlotState.Ready;
+            // VS AI: choose the computer's fighter now (it stays hidden), so its sheets load while the player picks.
+            if (VsAiSelect) { PickAiFighter(); aiPrePicked = true; }
+            warmA = warmB = null;
             if (arcade) pending.stage = ArcadeStage(arcadeRound);
             pending.stage = Mathf.Clamp(pending.stage, 0, StageBuilder.Names.Length - 1);
             stageTarget = stageAnim = StagePos(pending.stage);   // the carousel scrolls menu positions, not sim indices
@@ -59,8 +62,31 @@ namespace ChibiClash
 
         // ---------------------------------------------------------------- input
 
+        /// <summary>Real-time slice per frame for loading fighter sheets on the select screen (keeps the menu at 60 fps).</summary>
+        const float SelectWarmBudget = 0.008f;
+        string warmA, warmB;
+
+        /// <summary>
+        /// Loads the two fighters the next fight will use (the hovered pick and the opponent) a slice per frame while the
+        /// player chooses, so the VS screen has little or nothing left to load (user 2026-11-30: VS must take 2-3 s).
+        /// Sheets of other fighters are released when the pair changes, so memory holds at most this pair.
+        /// </summary>
+        void WarmSelectedSheets()
+        {
+            string a = CharacterRoster.Of(pending.cls[0]).Id, b = CharacterRoster.Of(pending.cls[1]).Id;
+            if (a != warmA || b != warmB)
+            {
+                ChibiMatch.ReleaseUnusedSheets(pending.cls[0], pending.cls[1]);
+                warmA = a; warmB = b;
+            }
+            if (!SpriteAnimLibrary.PreloadStep(a, SelectWarmBudget)) return;
+            if (!SpriteAnimLibrary.PreloadStep(b, SelectWarmBudget)) return;
+            ChibiDesignStage.WarmStep(pending.stage, SelectWarmBudget);   // then the chosen stage's art
+        }
+
         void UpdateSelect()
         {
+            WarmSelectedSheets();
             // Select uses its own per-player cursors instead of Gui's single focus.
             Gui.NavMode = false;
             Gui.ResetFocus();
