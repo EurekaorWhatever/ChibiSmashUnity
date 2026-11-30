@@ -155,6 +155,7 @@ namespace ChibiClash
             pending.passive[s] = 0;
             pending.weapon[s] = 0;
             previewTime[s] = Time.unscaledTime;
+            ContentPacks.Prioritize(ContentPacks.AnimPack(CharacterRoster.Of(cls).Id));   // web: fetch the hovered fighter now
         }
 
         void LockIn(int s)

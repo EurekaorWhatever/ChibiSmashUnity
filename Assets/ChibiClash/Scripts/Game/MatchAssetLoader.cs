@@ -20,6 +20,12 @@ namespace ChibiClash
     {
         /// <summary>Real-time budget per frame while the wipe covers the screen (keeps each covered frame well under 50 ms).</summary>
         public const float WipeFrameBudget = 0.02f;
+        /// <summary>
+        /// Real-time budget per frame behind the offline VS screen: the caption is a still image there, so a longer slice
+        /// (about 8 frames per second while it loads) costs nothing visible and cuts the hold several times over (user
+        /// 2026-11-30: the VS screen must take 2-3 s). Online keeps <see cref="WipeFrameBudget"/> (network pumps per frame).
+        /// </summary>
+        public const float CoveredFrameBudget = 0.12f;
         /// <summary>Real-time budget per frame while a fight is already running (online READY intro): a small slice.</summary>
         public const float RunningFrameBudget = 0.006f;
 

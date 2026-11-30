@@ -678,7 +678,7 @@ namespace ChibiClash
                 matchLoad = new MatchAssetLoader(pending.cls[0], pending.cls[1]);
                 return false;
             }
-            if (!matchLoad.Step(MatchAssetLoader.WipeFrameBudget)) return false;
+            if (!matchLoad.Step(MatchAssetLoader.CoveredFrameBudget)) return false;
             matchLoad = null;
             return true;
         }
@@ -820,11 +820,24 @@ namespace ChibiClash
         /// <summary>VS AI: you against the computer (not training, not local versus).</summary>
         bool VsAi => pending.cpu[1] && !pending.cpu[0] && !pending.training;
 
+        /// <summary>
+        /// A random fighter for the computer, chosen among the fighters already downloaded when at least one is (web first
+        /// visit: the VS screen then never waits on the CPU's art, user 2026-11-30). Every fighter is ready in the editor,
+        /// on PC and on any later visit, so there it is an even pick over the whole roster.
+        /// </summary>
+        static FighterClass ReadyRandomFighter()
+        {
+            var ready = new List<FighterClass>(CharacterRoster.All.Length);
+            foreach (var c in CharacterRoster.All) if (ContentPacks.IsReady(ContentPacks.AnimPack(c.Id))) ready.Add(c.Class);
+            return ready.Count > 0 ? ready[UnityEngine.Random.Range(0, ready.Count)]
+                                   : (FighterClass)UnityEngine.Random.Range(0, CharacterRoster.All.Length);
+        }
+
         /// <summary>VS AI: the computer picks its own fighter, passive and weapon at random for every fight (rematches too).</summary>
         void PickAiFighter()
         {
             if (!VsAi || !aiPicksItself || arcade) return;
-            pending.cls[1] = (FighterClass)UnityEngine.Random.Range(0, CharacterRoster.All.Length);
+            pending.cls[1] = ReadyRandomFighter();
             pending.passive[1] = UnityEngine.Random.Range(0, 2);
             pending.weapon[1] = UnityEngine.Random.Range(0, WeaponDef.ForClass(pending.cls[1]).Count);
         }

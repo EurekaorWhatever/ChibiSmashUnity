@@ -448,6 +448,22 @@ namespace ChibiClash
             EnsureDriver();
         }
 
+        /// <summary>
+        /// Start <paramref name="pack"/> now, beside whatever is already downloading, instead of waiting for its turn in
+        /// the background queue: the fighter under a character-select cursor (user 2026-11-30: the VS screen must take
+        /// 2-3 s, so the picked fighters have to be on the device before FIGHT is pressed). No-op when ready or running.
+        /// </summary>
+        /// <example><code>ContentPacks.Prioritize(ContentPacks.AnimPack("Lyra"));</code></example>
+        public static void Prioritize(string pack)
+        {
+            if (Direct || string.IsNullOrEmpty(pack)) return;
+            prefetchQueue.Remove(pack);
+            var p = Get(pack);
+            if (p.State == PackState.Failed) { p.State = PackState.NotLoaded; p.Attempts = 0; p.Error = ""; }
+            if (p.State == PackState.NotLoaded) Begin(p);
+            EnsureDriver();
+        }
+
         static void Begin(Pack p)
         {
             p.State = PackState.Downloading;
