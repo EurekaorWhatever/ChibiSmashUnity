@@ -769,5 +769,22 @@
   "settings.show_stats": "แสดง FPS / ปิง",
   "stats.fps": "{0} FPS",
   "stats.ping": "ปิง {0} ms",
-  "stats.ping_none": "ปิง --"
+  "stats.ping_none": "ปิง --",
+  "friends.title": "เพื่อน",
+  "friends.your_code": "ชื่อเพื่อนของคุณ: {0}",
+  "friends.connecting": "กำลังเชื่อมต่อ...",
+  "friends.copied": "คัดลอกแล้ว: {0}",
+  "friends.add_hint": "ชื่อเพื่อน เช่น Kira#4821",
+  "friends.add": "เพิ่มเพื่อน",
+  "friends.add_short": "+ เพื่อน",
+  "friends.empty": "ยังไม่มีเพื่อน พิมพ์ชื่อเพื่อนด้านบนเพื่อเพิ่ม",
+  "friends.online": "ออนไลน์",
+  "friends.offline_tag": "ออฟไลน์",
+  "friends.remove": "ลบ",
+  "friends.block": "บล็อก",
+  "friends.request_title": "คำขอเป็นเพื่อน",
+  "friends.request_body": "{0} อยากเป็นเพื่อนกับคุณ",
+  "friends.later": "ไว้ทีหลัง",
+  "friends.own_name": "นั่นคือชื่อเพื่อนของคุณเอง",
+  "friends.not_found": "ไม่มีผู้เล่นชื่อ {0} ตรวจสอบชื่อและตัวเลขอีกครั้ง"
 }

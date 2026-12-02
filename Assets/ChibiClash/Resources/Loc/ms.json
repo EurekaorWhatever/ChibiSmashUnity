@@ -769,5 +769,22 @@
   "settings.show_stats": "Tunjukkan FPS / ping",
   "stats.fps": "{0} FPS",
   "stats.ping": "PING {0} ms",
-  "stats.ping_none": "PING --"
+  "stats.ping_none": "PING --",
+  "friends.title": "RAKAN",
+  "friends.your_code": "NAMA RAKAN ANDA: {0}",
+  "friends.connecting": "Menyambung...",
+  "friends.copied": "Disalin: {0}",
+  "friends.add_hint": "Nama rakan, contoh Kira#4821",
+  "friends.add": "TAMBAH RAKAN",
+  "friends.add_short": "+ RAKAN",
+  "friends.empty": "Belum ada rakan. Taip nama rakan di atas untuk menambah.",
+  "friends.online": "DALAM TALIAN",
+  "friends.offline_tag": "LUAR TALIAN",
+  "friends.remove": "BUANG",
+  "friends.block": "SEKAT",
+  "friends.request_title": "PERMINTAAN RAKAN",
+  "friends.request_body": "{0} mahu menjadi rakan anda.",
+  "friends.later": "NANTI",
+  "friends.own_name": "Itu nama rakan anda sendiri.",
+  "friends.not_found": "Tiada pemain bernama {0}. Semak nama dan nombor."
 }

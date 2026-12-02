@@ -167,6 +167,11 @@ namespace ChibiClash.Tests
             Assert.AreEqual("th", Loc.FromSystemLanguage(SystemLanguage.Thai));
         }
     
+        [TestCase("日本語", "Jpan")] [TestCase("CONFIRM  ·  日本語", "Jpan")] [TestCase("中文", "Hans")]
+        [TestCase("한국어", "Kore")] [TestCase("ไทย", null)] [TestCase("English", null)] [TestCase("", null)]
+        public void EndonymScript_LanguageNames_UseTheirOwnFont(string text, string script) =>
+            Assert.AreEqual(script, FontBank.EndonymScript(text), "日本語 is all Han: with the Chinese names font it drew blank on the web (2026-12-02)");
+
         [Test]
         public void CyrillicAndGreek_OnTheWeb_UseTheBundledFont_ElsewhereTheOsFont()
         {

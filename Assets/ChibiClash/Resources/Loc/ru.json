@@ -769,5 +769,22 @@
   "settings.show_stats": "Показывать FPS / пинг",
   "stats.fps": "{0} FPS",
   "stats.ping": "ПИНГ {0} ms",
-  "stats.ping_none": "ПИНГ --"
+  "stats.ping_none": "ПИНГ --",
+  "friends.title": "ДРУЗЬЯ",
+  "friends.your_code": "ВАШЕ ИМЯ ДЛЯ ДРУЗЕЙ: {0}",
+  "friends.connecting": "Подключение...",
+  "friends.copied": "Скопировано: {0}",
+  "friends.add_hint": "Имя друга, например Kira#4821",
+  "friends.add": "ДОБАВИТЬ",
+  "friends.add_short": "+ ДРУГ",
+  "friends.empty": "Друзей пока нет. Введите имя выше, чтобы добавить.",
+  "friends.online": "В СЕТИ",
+  "friends.offline_tag": "НЕ В СЕТИ",
+  "friends.remove": "УДАЛИТЬ",
+  "friends.block": "БЛОК",
+  "friends.request_title": "ЗАПРОС В ДРУЗЬЯ",
+  "friends.request_body": "{0} хочет стать вашим другом.",
+  "friends.later": "ПОЗЖЕ",
+  "friends.own_name": "Это ваше собственное имя.",
+  "friends.not_found": "Игрока {0} нет. Проверьте имя и номер."
 }

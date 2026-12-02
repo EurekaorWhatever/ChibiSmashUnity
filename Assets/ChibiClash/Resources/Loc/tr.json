@@ -769,5 +769,22 @@
   "settings.show_stats": "FPS / ping göster",
   "stats.fps": "{0} FPS",
   "stats.ping": "PING {0} ms",
-  "stats.ping_none": "PING --"
+  "stats.ping_none": "PING --",
+  "friends.title": "ARKADAŞLAR",
+  "friends.your_code": "ARKADAŞ ADIN: {0}",
+  "friends.connecting": "Bağlanıyor...",
+  "friends.copied": "Kopyalandı: {0}",
+  "friends.add_hint": "Arkadaş adı, örn. Kira#4821",
+  "friends.add": "ARKADAŞ EKLE",
+  "friends.add_short": "+ ARKADAŞ",
+  "friends.empty": "Henüz arkadaş yok. Eklemek için yukarıya bir ad yaz.",
+  "friends.online": "ÇEVRİMİÇİ",
+  "friends.offline_tag": "ÇEVRİMDIŞI",
+  "friends.remove": "ÇIKAR",
+  "friends.block": "ENGELLE",
+  "friends.request_title": "ARKADAŞLIK İSTEĞİ",
+  "friends.request_body": "{0} arkadaşın olmak istiyor.",
+  "friends.later": "SONRA",
+  "friends.own_name": "Bu senin kendi arkadaş adın.",
+  "friends.not_found": "{0} adında oyuncu yok. Adı ve numarayı kontrol et."
 }

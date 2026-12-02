@@ -52,7 +52,7 @@ and the Relay SDK picks the server region with the best ping (QoS) automatically
 ### PLAY menu (2026-11-22)
 
 Three cards: **VS ONLINE** (play styles Solo / 2v2 / Battle Royale; Solo = **QUICK MATCH**, the regional search; 2v2 and
-Battle Royale say COMING SOON; friends' room invites pop up on this page), **MATCHMAKING** (the rooms screen below) and
+Battle Royale say COMING SOON; room invites pop up on every page), **MATCHMAKING** (the rooms screen below) and
 **VS CPU** (offline: you pick your fighter and EASY / MEDIUM / HARD, the CPU gets a random fighter, 1v1). VS ONLINE and
 MATCHMAKING need 13+ and the internet (the card says why otherwise); VS CPU never does. The player-facing word
 "matchmaking" now means the rooms screen; the regional search is called QUICK MATCH (code: `Page.QuickMatch`,
@@ -98,8 +98,9 @@ MATCHMAKING need 13+ and the internet (the card says why otherwise); VS CPU neve
   adds at most one heartbeat to any 30 s window next to the room heartbeats; Lobby allows 5). Deleted after 60 s, on
   cancel, when the room is full or leaves the room list. On quit the delete may not finish: the beacon then goes
   inactive 30 s after its last heartbeat and leaves query results, and receivers drop it at its expiry anyway.
-- Receive (only on the online menu pages, never in a match and not while MATCHMAKING searches, which shares the
-  1-per-second Query limit): one query every 5-6 s (jitter) for S5 == my hash, 10 results, **newest first**;
+- Receive (since 2026-12-02 on every page, window and offline fight, never in an online match): the box drops down
+  from the top of the screen (`GameManager.Friends.cs`), ACCEPT / DECLINE. One query every 5-6 s (jitter) on the rooms
+  pages and every 10-11 s elsewhere (Lobby allows 1 per second, shared with QUICK MATCH) for S5 == my hash, 10 results, **newest first**;
   "too many requests" -> wait 15-20 s. Every field is validated (an expiry further ahead than 60 s + 90 s clock skew
   is forged); own beacons ignored; at most 3 pending; one per inviter (the newest wins); shown at most 60 s. An
   invite whose beacon is missing from a non-full page is withdrawn; a full page proves nothing (junk beacons could

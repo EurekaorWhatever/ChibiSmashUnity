@@ -126,6 +126,11 @@ namespace ChibiClash.Netcode
         string _myCountry = "";   // matchmaking: this device's country code ("" = unknown -> worldwide)
         bool _searching;          // a search is in flight (never two at once: a second join would orphan a lobby)
         int _requeues;            // quick match: opponents that vanished during connect
+        float _lastSearchAt = -99f;
+        /// <summary>
+        /// Between two QUICK MATCH searches (every 6-8 s): another Lobby query now disturbs neither (1 query per second).
+        /// </summary>
+        public bool SearchGapOpen => Time.unscaledTime - _lastSearchAt > 1.2f && Time.unscaledTime - _lastSearchAt < 4f;
         int _throttles;           // Lobby "too many requests" in a row (reset by a successful search)
         int _busyRetries;         // quick match: busy-service retries this search (reset by a fresh QUICK MATCH)
         float _heartbeatLogAt;    // heartbeat failures are logged at most every 30 s
@@ -678,6 +683,7 @@ namespace ChibiClash.Netcode
                     Filters = filters,
                     Order = new List<QueryOrder> { new QueryOrder(true, QueryOrder.FieldOptions.Created) },   // longest wait first
                 };
+                _lastSearchAt = Time.unscaledTime;
                 found = (await LobbyService.Instance.QueryLobbiesAsync(query))?.Results;
                 _throttles = 0;   // the service answered: back to the normal pace
             }

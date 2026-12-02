@@ -803,5 +803,22 @@
   "settings.show_stats": "Show FPS / ping",
   "stats.fps": "{0} FPS",
   "stats.ping": "PING {0} ms",
-  "stats.ping_none": "PING --"
+  "stats.ping_none": "PING --",
+  "friends.title": "FRIENDS",
+  "friends.your_code": "YOUR FRIEND NAME: {0}",
+  "friends.connecting": "Connecting...",
+  "friends.copied": "Copied: {0}",
+  "friends.add_hint": "Friend's name, like Kira#4821",
+  "friends.add": "ADD FRIEND",
+  "friends.add_short": "+ FRIEND",
+  "friends.empty": "No friends yet. Type a friend name above to add one.",
+  "friends.online": "ONLINE",
+  "friends.offline_tag": "OFFLINE",
+  "friends.remove": "REMOVE",
+  "friends.block": "BLOCK",
+  "friends.request_title": "FRIEND REQUEST",
+  "friends.request_body": "{0} wants to be your friend.",
+  "friends.later": "LATER",
+  "friends.own_name": "That is your own friend name.",
+  "friends.not_found": "No player is called {0}. Check the name and the number."
 }

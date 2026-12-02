@@ -469,6 +469,14 @@ namespace ChibiClash.Tests
         public void PollDelay_RandomInput_BetweenFiveAndSixSeconds(float r, float expected) =>
             Assert.AreEqual(expected, ChibiNameInviteRules.PollDelay(r), 0.0001f);
 
+        [TestCase(0f, 10f)] [TestCase(1f, 11f)]
+        public void PollDelay_Relaxed_SlowerButWellInsideTheInviteLifetime(float r, float expected)
+        {
+            float d = ChibiNameInviteRules.PollDelay(r, relaxed: true);
+            Assert.AreEqual(expected, d, 0.0001f);
+            Assert.Less(d * 3f, ChibiNameInviteRules.LifetimeSeconds, "an invite must be seen well before it runs out");
+        }
+
         // ================================================================== age gate (SEC-006)
 
         [Test]

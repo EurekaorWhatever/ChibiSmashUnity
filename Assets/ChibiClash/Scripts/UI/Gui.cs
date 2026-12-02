@@ -64,6 +64,7 @@ namespace ChibiClash
             Scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
             W = Screen.width / Scale;
             H = Screen.height / Scale;
+            WebUiLayer.Begin();   // web only: same colours as on Windows
             GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1f));
             GUI.color = Color.white;
             matrices.Clear();
@@ -71,6 +72,8 @@ namespace ChibiClash
             Interactive = true;
             rects.Clear();
             live.Clear();
+            auto.Clear();
+            AutoFocus = true;
             preferred = -1;
             markNext = false;
         }
@@ -79,10 +82,13 @@ namespace ChibiClash
         public static void End()
         {
             if (Event.current.type != EventType.Repaint) return;
+            WebUiLayer.End();
             lastRects.Clear();
             lastRects.AddRange(rects);
             lastLive.Clear();
             lastLive.AddRange(live);
+            lastAuto.Clear();
+            lastAuto.AddRange(auto);
             lastPreferred = preferred;
             activate = -1;
             if (focus >= 0)
@@ -206,6 +212,7 @@ namespace ChibiClash
         static string PickFont(GUIStyle st, string s, bool display)
         {
             string script = TextScript.Detect(s, FontBank.LanguageScript, WebFonts);
+            if (FontBank.IsCjk(script)) script = FontBank.EndonymScript(s) ?? script;
             Font f = script != null ? FontBank.Get(script) : null;
             st.font = f != null ? f : display ? displayFont : bodyFont;
             return f != null ? script : null;
@@ -409,6 +416,7 @@ namespace ChibiClash
         public static void Tex(Rect r, Texture t, Color c, bool flipX = false)
         {
             if (t == null) return;
+            if (WebUiLayer.Picture(r, t, flipX ? new Rect(1f, 0f, -1f, 1f) : new Rect(0f, 0f, 1f, 1f), A(c))) return;
             if (!flipX)
             {
                 GUI.DrawTexture(r, t, ScaleMode.StretchToFill, true, 0f, A(c), 0f, 0f);
@@ -502,6 +510,9 @@ namespace ChibiClash
 
         static readonly List<Rect> rects = new List<Rect>(), lastRects = new List<Rect>();
         static readonly List<bool> live = new List<bool>(), lastLive = new List<bool>();
+        static readonly List<bool> auto = new List<bool>(), lastAuto = new List<bool>();
+        /// <summary>When false, the widgets drawn never take the focus by themselves (notice box); directions reach them. Reset by Begin.</summary>
+        public static bool AutoFocus = true;
         static int focus = -1, activate = -1, preferred = -1, lastPreferred = -1;
         static Rect focusRect;
         static bool markNext;
@@ -524,6 +535,7 @@ namespace ChibiClash
             int id = rects.Count;
             rects.Add(UnityEngine.Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y)));
             live.Add(enabled && Interactive);
+            auto.Add(AutoFocus);
             if (markNext && enabled)
             {
                 preferred = id;
@@ -538,7 +550,7 @@ namespace ChibiClash
             float bd = float.MaxValue;
             for (int i = 0; i < lastRects.Count; i++)
             {
-                if (!lastLive[i]) continue;
+                if (!lastLive[i] || !lastAuto[i]) continue;
                 float d = (lastRects[i].center - p).sqrMagnitude;
                 if (d < bd) { bd = d; best = i; }
             }
@@ -549,7 +561,7 @@ namespace ChibiClash
         {
             if (lastPreferred >= 0 && lastPreferred < lastLive.Count && lastLive[lastPreferred]) return lastPreferred;
             for (int i = 0; i < lastLive.Count; i++)
-                if (lastLive[i]) return i;
+                if (lastLive[i] && lastAuto[i]) return i;
             return -1;
         }
 
@@ -803,7 +815,10 @@ namespace ChibiClash
             Rect(r, new Color(0.02f, 0.03f, 0.06f, 0.9f));
             var feed = new Rect(r.x + 4f, r.y + 22f, r.width - 8f, r.height - 44f);
             if (showFeed && WebcamFeed.Running)
-                GUI.DrawTextureWithTexCoords(feed, WebcamFeed.Texture, new Rect(1f, 0f, -1f, 1f));
+            {
+                var mirror = new Rect(1f, 0f, -1f, 1f);
+                if (!WebUiLayer.Picture(feed, WebcamFeed.Texture, mirror, Color.white)) GUI.DrawTextureWithTexCoords(feed, WebcamFeed.Texture, mirror);
+            }
             else
             {
                 Rect(feed, new Color(0.05f, 0.09f, 0.16f));

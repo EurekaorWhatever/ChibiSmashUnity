@@ -769,5 +769,22 @@
   "settings.show_stats": "显示 FPS / 延迟",
   "stats.fps": "{0} FPS",
   "stats.ping": "延迟 {0} ms",
-  "stats.ping_none": "延迟 --"
+  "stats.ping_none": "延迟 --",
+  "friends.title": "好友",
+  "friends.your_code": "你的好友名：{0}",
+  "friends.connecting": "正在连接...",
+  "friends.copied": "已复制：{0}",
+  "friends.add_hint": "好友名，例如 Kira#4821",
+  "friends.add": "添加好友",
+  "friends.add_short": "+ 好友",
+  "friends.empty": "还没有好友。在上面输入好友名来添加。",
+  "friends.online": "在线",
+  "friends.offline_tag": "离线",
+  "friends.remove": "删除",
+  "friends.block": "屏蔽",
+  "friends.request_title": "好友请求",
+  "friends.request_body": "{0} 想加你为好友。",
+  "friends.later": "稍后",
+  "friends.own_name": "这是你自己的好友名。",
+  "friends.not_found": "没有叫 {0} 的玩家。请检查名字和数字。"
 }

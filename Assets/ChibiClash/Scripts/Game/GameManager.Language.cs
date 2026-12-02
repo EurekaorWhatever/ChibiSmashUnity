@@ -21,6 +21,8 @@ namespace ChibiClash
 
         const int LangRows = 7;
         const float LangRowH = 38f;
+        float langScroll, langWheel;        // drawn scroll position in rows (eases to langTop); unspent wheel rows
+        float langScrolledAt = -1f;         // last wheel event (hover is not drawn right after it)
 
         /// <summary>First launch: the age is known but no language was chosen yet.</summary>
         bool NeedsLanguage => string.IsNullOrEmpty(Save.language) && !PlayerIdentity.NeedsAge(Save.ageBand) && Save.age > 0;
@@ -50,6 +52,8 @@ namespace ChibiClash
                 if (langList[i].code == langPick) { langSel = i; break; }
             if (langList.Count > 0 && langList[langSel].code != langPick && langQuery.Length > 0) langSel = 0;
             langTop = Mathf.Clamp(langSel - LangRows / 2, 0, Mathf.Max(0, langList.Count - LangRows));
+            langScroll = langTop;   // a new list starts in place, it does not slide in
+            langWheel = 0f;
         }
 
         void MoveLanguage(int d)
@@ -124,26 +128,53 @@ namespace ChibiClash
             Gui.Rect(list, WithA(Gui.Ink, 0.6f));
             if (e.type == EventType.ScrollWheel && list.Contains(e.mousePosition))
             {
-                langTop = Mathf.Clamp(langTop + (e.delta.y > 0f ? 2 : -2), 0, Mathf.Max(0, langList.Count - LangRows));
+                // Add up the wheel: a trackpad sends dozens of tiny events per swipe, and two rows for each one made the
+                // names flash over each other (user report 2026-12-02).
+                langWheel += Mathf.Clamp(e.delta.y, -3f, 3f) / 1.5f;
+                int rows = (int)langWheel;
+                langWheel -= rows;
+                langTop = Mathf.Clamp(langTop + rows, 0, Mathf.Max(0, langList.Count - LangRows));
+                langScrolledAt = Time.unscaledTime;
                 e.Use();
             }
+            if (e.type == EventType.Repaint)
+            {
+                langScroll = Mathf.Lerp(langScroll, langTop, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 20f));
+                if (Mathf.Abs(langScroll - langTop) < 0.01f) langScroll = langTop;
+                if (e.delta.sqrMagnitude > 0f) langScrolledAt = -1f;
+            }
+            // While the list moves, the row under the still pointer is not lit up: a bar that stays while the names slide
+            // under it read as two lists on top of each other.
+            bool scrolling = !Mathf.Approximately(langScroll, langTop) || Time.unscaledTime - langScrolledAt < 0.35f;
             LanguageInfo confirm = null;
             if (langList.Count == 0)
                 Gui.Text(list, Loc.T("lang.no_match"), 15, Gui.Muted, TextAnchor.MiddleCenter, false);
-            for (int row = 0; row < LangRows; row++)
+            int firstRow = Mathf.Clamp(Mathf.FloorToInt(langScroll), 0, Mathf.Max(0, langList.Count - 1));
+            for (int row = 0; row <= LangRows; row++)
             {
-                int i = langTop + row;
+                int i = firstRow + row;
                 if (i >= langList.Count) break;
                 var l = langList[i];
-                var rr = new Rect(list.x, list.y + row * LangRowH, list.width - 14f, LangRowH - 2f);
+                var rr = new Rect(list.x, list.y + (i - langScroll) * LangRowH, list.width - 14f, LangRowH - 2f);
+                // Hit area: only the part of the row inside the list (a row sliding under the edge must not be clickable
+                // over the search box or the buttons).
+                float y0 = Mathf.Max(rr.y, list.y), y1 = Mathf.Min(rr.yMax, list.yMax);
+                if (y1 - y0 < 1f)
+                {
+                    GUI.Button(new Rect(-9f, -9f, 1f, 1f), GUIContent.none, GUIStyle.none);   // keeps the control ids of what follows stable
+                    continue;
+                }
                 bool sel = i == langSel;
-                bool click = Gui.Hit(rr, out bool hot);
-                if (sel) Gui.Rect(rr, Gui.P2);
-                else if (hot) Gui.Rect(rr, Gui.Steel);
-                if (sel) Gui.Rect(new Rect(rr.x, rr.y, 5f, rr.height), Gui.Gold);
+                bool click = Gui.Hit(new Rect(rr.x, y0, rr.width, y1 - y0), out bool hot);
+                GUI.BeginGroup(list);   // clips the row to the list while it slides
+                var dr = new Rect(0f, rr.y - list.y, rr.width, rr.height);
+                if (sel) Gui.Rect(dr, Gui.P2);
+                else if (hot && !scrolling) Gui.Rect(dr, Gui.Steel);
+                if (sel) Gui.Rect(new Rect(dr.x, dr.y, 5f, dr.height), Gui.Gold);
                 // Only the language's own name (user request 2026-11-25: no English name, no "English text for now",
                 // no current-language marker).
-                Gui.Text(new Rect(rr.x + 16f, rr.y, rr.width - 32f, rr.height), l.native, 18, Gui.Paper, TextAnchor.MiddleLeft, true, false);
+                Gui.Text(new Rect(dr.x + 16f, dr.y, dr.width - 32f, dr.height), l.native, 18, Gui.Paper, TextAnchor.MiddleLeft, true, false);
+                GUI.EndGroup();
                 if (click)
                 {
                     if (sel) confirm = l;
@@ -156,7 +187,7 @@ namespace ChibiClash
                 var track = new Rect(list.xMax - 8f, list.y + 2f, 6f, list.height - 4f);
                 Gui.Rect(track, WithA(Gui.Steel, 0.8f));
                 float frac = (float)LangRows / langList.Count;
-                float pos = (float)langTop / (langList.Count - LangRows);
+                float pos = Mathf.Clamp01(langScroll / (langList.Count - LangRows));
                 float th = Mathf.Max(18f, track.height * frac);
                 Gui.Rect(new Rect(track.x, track.y + (track.height - th) * pos, track.width, th), Gui.Gold);
                 if (e.type == EventType.MouseDown && new Rect(track.x - 6f, track.y, track.width + 12f, track.height).Contains(e.mousePosition))
@@ -216,7 +247,8 @@ namespace ChibiClash
             Globe(new Rect(r.x + 12f, r.y + 5f, 16f, 16f), hot ? Gui.Gold : Gui.P2);
             Gui.Text(new Rect(r.x + 34f, r.y, w - 42f, r.height), label, 13, hot ? Gui.Gold : Gui.Paper, TextAnchor.MiddleLeft, true, false);
             if (click) { UiSound.Confirm(); OpenLanguageDialog(); }
-            if (Save.settings.showStats) StatsChip(r.x - 10f, r.y, r.height);
+            float leftEdge = FriendsButton(r.x - 10f, r.y, r.height);
+            if (Save.settings.showStats) StatsChip(leftEdge - 10f, r.y, r.height);
         }
 
         /// <summary>FPS and ping chip left of the language button, ending at <paramref name="right"/> (user request 2026-11-27).</summary>

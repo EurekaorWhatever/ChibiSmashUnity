@@ -58,6 +58,7 @@ namespace ChibiClash
             if (!fieldStyles.TryGetValue(size, out var st))
             {
                 st = new GUIStyle(GUI.skin.textField) { fontSize = size, alignment = TextAnchor.MiddleCenter };
+                WebUiLayer.FixSkin(st);
                 fieldStyles[size] = st;
             }
             return st;
@@ -79,9 +80,12 @@ namespace ChibiClash
         /// <summary>No valid saved name yet: the first-launch name dialog is shown.</summary>
         bool NeedsFirstName => Netcode.ChibiSocialRules.CleanSavedName(Save.playerName).Length == 0;
 
-        /// <summary>The name to show for us: Unity's tagged name once signed in ("Kira#4821"), else the saved one.</summary>
+        /// <summary>
+        /// The name to show for us: the signed-in name without Unity's "#4821" (names are unique worldwide without it, and
+        /// the full one is only needed in the FRIENDS window), else the saved one.
+        /// </summary>
         string DisplayedName() =>
-            social != null && social.Ready && !social.NeedsName ? social.MyName : Netcode.ChibiSocialRules.CleanSavedName(Save.playerName);
+            social != null && social.Ready && !social.NeedsName ? Netcode.ChibiSocialRules.BaseName(social.MyName) : Netcode.ChibiSocialRules.CleanSavedName(Save.playerName);
 
         Rect DialogRect(float w, float h) => new Rect(W * 0.5f - w * 0.5f, Mathf.Max(130f, H * 0.5f - h * 0.5f - 30f), w, h);
 
@@ -306,7 +310,30 @@ namespace ChibiClash
         /// (claimed once per session), else the reason to show. Taken: the name window also opens with "This name is
         /// already taken". Service down: refused in release builds; editor / development builds go on (dev automation).
         /// </summary>
-        System.Threading.Tasks.Task<string> EnsureOnlineNameAsync()
+        async System.Threading.Tasks.Task<string> EnsureOnlineNameAsync()
+        {
+            string err = await QuietNameGateAsync();
+            if (err == null || this == null || !onlineNameRefused) return err;
+            // Not chosen, taken or refused: choose another name. Never reopen a window that is already open (it must not
+            // wipe what the player is typing, review 2026-11-23).
+            bool wasOpen = nameDialog;
+            if (!wasOpen) OpenNameDialog();
+            if (onlineNameTaskFor.Length > 0)
+            {
+                nameError = err;
+                if (!wasOpen) UiSound.Error();
+            }
+            return err;
+        }
+
+        /// <summary>The last claim was refused for the name itself (not chosen, taken), not for the service.</summary>
+        bool onlineNameRefused;
+
+        /// <summary>
+        /// The same gate for background work (invite polls, the friends service): never opens a window or makes a sound
+        /// (review 2026-12-02: the polls run on every page, so a taken name reopened the name window every 30 s).
+        /// </summary>
+        System.Threading.Tasks.Task<string> QuietNameGateAsync()
         {
             string n = Netcode.ChibiSocialRules.CleanSavedName(Save.playerName);
             if (n.Length > 0 && (nameRegistry.IsVerified(n) ||
@@ -322,28 +349,20 @@ namespace ChibiClash
 
         async System.Threading.Tasks.Task<string> ClaimForOnline(string n)
         {
-            if (n.Length == 0) { OpenNameDialog(); return Loc.T("name.choose_first"); }
+            onlineNameRefused = n.Length == 0;
+            if (n.Length == 0) return Loc.T("name.choose_first");
             Netcode.ChibiNameReply r;
             try { r = await nameRegistry.ClaimAsync(n); }
             catch (System.Exception) { r = Netcode.ChibiNameReply.Unavailable; }
             if (this == null) return Loc.T("common.cancelled");
             // SEC-003: the saved name changed while we waited: this answer is about the old name, check the new one.
-            if (Netcode.ChibiSocialRules.CleanSavedName(Save.playerName) != n) return await EnsureOnlineNameAsync();
+            if (Netcode.ChibiSocialRules.CleanSavedName(Save.playerName) != n) return await QuietNameGateAsync();
             if (Netcode.ChibiNameRegistryRules.IsOwned(r.Status)) { PushClaimedName(n); return null; }
             if (r.Status == Netcode.ChibiNameStatus.ServiceUnavailable)
                 return Netcode.ChibiNameRegistryRules.MaySkipClaim(Application.isEditor, Debug.isDebugBuild, n, r.Status)
                     ? null : Netcode.ChibiNameRegistryRules.UnavailableMessage;
-            string err = Netcode.ChibiNameRegistryRules.DialogError(r.Status) ?? Netcode.ChibiNameRegistryRules.TakenMessage;
-            if (this != null)
-            {
-                // Taken (or refused): choose another name. Never reopen a window that is already open: the invite poll
-                // retries every 30 s and must not wipe what the player is typing (review 2026-11-23).
-                bool wasOpen = nameDialog;
-                if (!wasOpen) OpenNameDialog();
-                nameError = err;
-                if (!wasOpen) UiSound.Error();
-            }
-            return err;
+            onlineNameRefused = true;
+            return Netcode.ChibiNameRegistryRules.DialogError(r.Status) ?? Netcode.ChibiNameRegistryRules.TakenMessage;
         }
 
         /// <summary>
@@ -603,13 +622,10 @@ namespace ChibiClash
                 else OpenJoinDialog();
             }
 
-            // Middle: the room blocks, or the empty / loading / offline message. A waiting room invite takes a card in the
-            // bottom-right corner (above REFRESH / BACK); the middle area gives up that column so the card covers nothing.
+            // Middle: the room blocks, or the empty / loading / offline message. (Room invites drop down from the top of the
+            // screen on every page, GameManager.Friends.cs.)
             float by = a.yMax - 52f;
-            bool inviteCard = NameInviteShown;
-            const float cardW = 400f, cardH = 156f;
-            inviteCardRect = new Rect(a.xMax - cardW, by - 14f - cardH, cardW, cardH);
-            var area = new Rect(a.x, a.y + bh + 18f, a.width - (inviteCard ? cardW + 24f : 0f), a.height - bh - 18f - 72f);
+            var area = new Rect(a.x, a.y + bh + 18f, a.width, a.height - bh - 18f - 72f);
             if (count == 0)
             {
                 bool loading = (working || roomCreatePending) && !roomsSvc.ListLoaded;
@@ -993,6 +1009,7 @@ namespace ChibiClash
                     Gui.Text(new Rect(tx, row.y + 4f, tw, 22f), slot.Name, 16, Gui.Paper, TextAnchor.MiddleLeft);
                     Gui.Text(new Rect(tx, row.y + 24f, tw, 18f), tag, 11, SeatColor(i), TextAnchor.MiddleLeft, true, false);
                     Gui.Text(new Rect(tx, row.y + 41f, tw, 18f), Hud.CharNameUpper(ch.Class), 11, Gui.Muted, TextAnchor.MiddleLeft, true, false);
+                    if (slot.PlayerId != me) SeatAddFriend(new Rect(row.xMax - 78f, row.y + 5f, 72f, 22f), slot.PlayerId, slot.Name);
                     Gui.Display(new Rect(tx, row.y + 34f, tw - 4f, 26f), slot.Ready ? Loc.T("loading.ready_upper") : "choosing...", slot.Ready ? 18 : 12,
                                 slot.Ready ? Gui.Green : Gui.Muted, TextAnchor.MiddleRight, slot.Ready ? 0.15f : 0f);
                 }
@@ -1129,74 +1146,9 @@ namespace ChibiClash
             Gui.Text(new Rect(sx, r.y, Mathf.Max(0f, r.xMax - sx), r.height), status, 12, err ? Gui.Red : Gui.Muted, TextAnchor.MiddleLeft, false);
         }
 
-        // ---------------------------------------------------------------- ROOM INVITE pop-up (invites by name to us)
-
-        /// <summary>
-        /// Online menu pages where room invites are received (never a match or another menu): the CREATE ROOM rooms list and
-        /// a room (the host sends invites from there). Not the PLAY page: it is also the Vs CPU menu, so opening it must
-        /// not sign in or poll Lobby (SEC-007). Not the QUICK MATCH or Vs Online pages either: QUICK MATCH queries Lobby
-        /// too, and both share one 1-per-second Query limit (network review 2026-11-22).
-        /// </summary>
-        bool OnInviteMenuPage => page == Page.Rooms || page == Page.Room;
-
-        /// <summary>ChibiNameInvites.Enabled: online allowed (13+), on an online menu page, no online match starting.</summary>
-        bool NameInvitesWanted => PlayerIdentity.OnlineAllowed(Save.ageBand) && OnInviteMenuPage && pendingOnline == null && wipeStart < 0f;
-
-        /// <summary>
-        /// The invite card is drawn this frame: an invite is waiting, we are on the CREATE ROOM rooms list (the only page that
-        /// shows it, user request 2026-11-26), no window covers the page, and we are free to answer it (SEC-003): no room
-        /// join / start in progress, no online match starting. Invites stay pending meanwhile and show once we are back on
-        /// the rooms list.
-        /// </summary>
-        bool NameInviteShown => nameInvites != null && nameInvites.Pending.Count > 0 && NameInvitesWanted && !DialogOpen &&
-                                page == Page.Rooms && !roomsSvc.Working && !roomsSvc.Launching && !OnlineMatchStarting;
-
         /// <summary>A quick-match or room link is connecting, or a handshake runs: an online match is about to start.</summary>
         bool OnlineMatchStarting => pendingOnline != null || rooms.State == Netcode.ChibiRoomState.Connecting ||
                                     rooms.State == Netcode.ChibiRoomState.Connected;
-
-        /// <summary>Where the invite card sits: bottom-right of the rooms list, set by <see cref="RoomsView"/> every frame.</summary>
-        Rect inviteCardRect;
-
-        /// <summary>The invite card's rectangle (clicks inside it never reach the page under it).</summary>
-        Rect InvitePopupRect => inviteCardRect;
-
-        /// <summary>
-        /// ROOM INVITE card, bottom-right of the CREATE ROOM rooms list: who invites us to which room, the seconds left,
-        /// ACCEPT (join their room by its code and open it) and DECLINE. The rooms list leaves this corner free.
-        /// </summary>
-        void NameInvitePopup()
-        {
-            var inv = nameInvites.Pending[0];
-            var r = InvitePopupRect;
-            Gui.Glow(new Rect(r.x - 16f, r.y - 16f, r.width + 32f, r.height + 32f), new Color(1f, 0.8f, 0.2f, 0.25f));
-            Gui.Box(r, Gui.Gold);
-            Gui.Display(new Rect(r.x + 16f, r.y + 8f, r.width - 32f, 30f), Loc.T("invite.title"), 24, Gui.Gold, TextAnchor.MiddleLeft);
-            int left = Mathf.Max(0, Mathf.CeilToInt(inv.ExpiresAt - Time.unscaledTime));
-            string from = Netcode.ChibiSocialRules.SafeDisplayName(inv.FromName);     // names come from the network:
-            string room = Netcode.ChibiSocialRules.SafeRoomName(inv.RoomName);        // drawn only through the sanitisers
-            Gui.Text(new Rect(r.x + 16f, r.y + 40f, r.width - 32f, 40f), Loc.T("invite.body", from, room, left), 14, Gui.Paper, TextAnchor.MiddleLeft);
-            // SEC-005: names are self-reported and not unique.
-            Gui.Text(new Rect(r.x + 16f, r.y + 80f, r.width - 32f, 16f), Loc.T("invite.warning"), 10, Gui.Muted, TextAnchor.MiddleLeft, false, false);
-            bool acceptContentOk = OnlineContentReady;
-            if (!acceptContentOk) NeedOnlineContent();
-            bool canAccept = !roomsSvc.Working && !roomsSvc.Launching && pendingOnline == null && acceptContentOk;
-            float bw = (r.width - 48f) * 0.5f;
-            Gui.PreferNext();
-            if (Gui.Button(new Rect(r.x + 16f, r.yMax - 52f, bw, 40f), !acceptContentOk ? OnlineContentLabel : canAccept ? Loc.T("invite.accept") : Loc.T("common.one_moment"), Gui.Green, 15, canAccept) && canAccept)
-            {
-                string code = nameInvites.Accept(0);
-                if (!string.IsNullOrEmpty(code))
-                {
-                    pending.cpu[0] = pending.cpu[1] = false;
-                    pending.training = false;
-                    onlineNote = "";
-                    roomsSvc.JoinByCode(code);
-                    Enter(Page.Room);   // leaving QUICK MATCH this way stops its search (Enter)
-                }
-            }
-            if (Gui.Button(new Rect(r.xMax - 16f - bw, r.yMax - 52f, bw, 40f), Loc.T("invite.decline"), Gui.Red, 15)) nameInvites.Decline(0);
-        }
 
         /// <summary>
         /// "Start when ready": once exactly 2 players are seated and both pressed OK, the host runs the START FIGHT action once

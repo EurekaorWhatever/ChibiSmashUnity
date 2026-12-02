@@ -769,5 +769,22 @@
   "settings.show_stats": "FPS / Ping を表示",
   "stats.fps": "{0} FPS",
   "stats.ping": "PING {0} ms",
-  "stats.ping_none": "PING --"
+  "stats.ping_none": "PING --",
+  "friends.title": "フレンド",
+  "friends.your_code": "あなたのフレンド名：{0}",
+  "friends.connecting": "接続中...",
+  "friends.copied": "コピーしました：{0}",
+  "friends.add_hint": "フレンド名（例：Kira#4821）",
+  "friends.add": "フレンド追加",
+  "friends.add_short": "+ フレンド",
+  "friends.empty": "フレンドはまだいません。上に名前を入力して追加しよう。",
+  "friends.online": "オンライン",
+  "friends.offline_tag": "オフライン",
+  "friends.remove": "削除",
+  "friends.block": "ブロック",
+  "friends.request_title": "フレンド申請",
+  "friends.request_body": "{0} がフレンドになりたがっています。",
+  "friends.later": "あとで",
+  "friends.own_name": "それは自分のフレンド名です。",
+  "friends.not_found": "{0} というプレイヤーはいません。名前と数字を確認してください。"
 }

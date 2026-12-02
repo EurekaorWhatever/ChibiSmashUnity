@@ -32,8 +32,10 @@ namespace ChibiClash.Netcode
     /// </code></example>
     public sealed class ChibiNameInvites : MonoBehaviour
     {
-        /// <summary>Receive invites (query the Lobby). Set by the game on online menu pages only; off during a match.</summary>
+        /// <summary>Receive invites (query the Lobby). Set by the game on every page (2026-12-02); off during an online match.</summary>
         public bool Enabled { get; set; }
+        /// <summary>Look for invites less often (<see cref="ChibiNameInviteRules.RelaxedPollSeconds"/>): set off the rooms pages.</summary>
+        public bool Relaxed { get; set; }
         /// <summary>Invites waiting for an answer (at most 3, newest per inviter, expired ones removed).</summary>
         public IReadOnlyList<PendingNameInvite> Pending => _pending;
         /// <summary>Short player-facing status of the last send / answer ("" none).</summary>
@@ -64,6 +66,9 @@ namespace ChibiClash.Netcode
         /// </summary>
         public Func<Task<string>> NameGate;
 
+        /// <summary>Null, or true when a query may go out now (QUICK MATCH searches share the Lobby query limit).</summary>
+        public Func<bool> QuietWindow;
+
         Task<string> GateName() => (NameGate ?? _rooms?.NameGate)?.Invoke() ?? Task.FromResult<string>(null);
 
         ChibiRoomService _rooms;
@@ -91,6 +96,7 @@ namespace ChibiClash.Netcode
         bool _polling, _wasEnabled;
         /// <summary>Invite queries answered "too many requests" in a row (drives the exponential back-off).</summary>
         int _throttles;
+        int _gateFails;
 
         // Outgoing beacon.
         string _outId = "", _outCode = "";
@@ -241,8 +247,8 @@ namespace ChibiClash.Netcode
             bool on = Enabled && !IsInMatch() && now >= _pausedUntil;
             if (on && !_wasEnabled) _pollAt = Mathf.Max(_pollAt, now + UnityEngine.Random.Range(0.3f, 1.2f));   // no burst on page change
             _wasEnabled = on;
-            if (!on || _polling || now < _pollAt || !Allowed()) return;
-            _pollAt = now + ChibiNameInviteRules.PollDelay(UnityEngine.Random.value);
+            if (!on || _polling || now < _pollAt || !Allowed() || (QuietWindow != null && !QuietWindow())) return;
+            _pollAt = now + ChibiNameInviteRules.PollDelay(UnityEngine.Random.value, Relaxed);
             _ = Poll();
         }
 
@@ -263,7 +269,13 @@ namespace ChibiClash.Netcode
                 string norm = ChibiNameInviteRules.NormalizeName(MyNameNow());
                 if (norm == null) return;   // no valid name yet: nobody can address us
                 // Only a name claimed worldwide may receive invites (shared claim, once per session; slow retry on failure).
-                if (await GateName() != null) { _pollAt = Time.unscaledTime + ChibiNameInviteRules.NameGateBackoffSeconds; return; }
+                if (await GateName() != null)
+                {
+                    // 30 s, 60 s, ... 10 min (+ random part): a name that stays refused must not keep claiming.
+                    _pollAt = Time.unscaledTime + ChibiBackoff.Delay(_gateFails++, ChibiNameInviteRules.NameGateBackoffSeconds, 600f, UnityEngine.Random.value);
+                    return;
+                }
+                _gateFails = 0;
                 if (this == null) return;
                 if (norm != _myNorm) PrepareQuery(norm);
 
@@ -274,6 +286,9 @@ namespace ChibiClash.Netcode
                 long nowUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 string proto = NetworkRoomManager.ProtocolTag;
                 _seen.Clear();
+#if UNITY_EDITOR
+                _seen.Add("dev-beacon");   // the sample invite (DevInjectSample) is not a real lobby: keep it
+#endif
                 _hostsThisQuery.Clear();
                 var results = resp?.Results;
                 if (results != null)

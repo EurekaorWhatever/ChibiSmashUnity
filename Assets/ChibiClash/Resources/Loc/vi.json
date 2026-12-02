@@ -769,5 +769,22 @@
   "settings.show_stats": "Hiện FPS / ping",
   "stats.fps": "{0} FPS",
   "stats.ping": "PING {0} ms",
-  "stats.ping_none": "PING --"
+  "stats.ping_none": "PING --",
+  "friends.title": "BẠN BÈ",
+  "friends.your_code": "TÊN KẾT BẠN CỦA BẠN: {0}",
+  "friends.connecting": "Đang kết nối...",
+  "friends.copied": "Đã sao chép: {0}",
+  "friends.add_hint": "Tên bạn bè, ví dụ Kira#4821",
+  "friends.add": "THÊM BẠN",
+  "friends.add_short": "+ BẠN",
+  "friends.empty": "Chưa có bạn bè. Nhập tên ở trên để thêm.",
+  "friends.online": "TRỰC TUYẾN",
+  "friends.offline_tag": "NGOẠI TUYẾN",
+  "friends.remove": "XÓA",
+  "friends.block": "CHẶN",
+  "friends.request_title": "LỜI MỜI KẾT BẠN",
+  "friends.request_body": "{0} muốn kết bạn với bạn.",
+  "friends.later": "ĐỂ SAU",
+  "friends.own_name": "Đó là tên của chính bạn.",
+  "friends.not_found": "Không có người chơi tên {0}. Hãy kiểm tra tên và số."
 }

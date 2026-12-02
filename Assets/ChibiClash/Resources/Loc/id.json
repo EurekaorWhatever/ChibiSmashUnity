@@ -769,5 +769,22 @@
   "settings.show_stats": "Tampilkan FPS / ping",
   "stats.fps": "{0} FPS",
   "stats.ping": "PING {0} ms",
-  "stats.ping_none": "PING --"
+  "stats.ping_none": "PING --",
+  "friends.title": "TEMAN",
+  "friends.your_code": "NAMA TEMANMU: {0}",
+  "friends.connecting": "Menghubungkan...",
+  "friends.copied": "Disalin: {0}",
+  "friends.add_hint": "Nama teman, misalnya Kira#4821",
+  "friends.add": "TAMBAH TEMAN",
+  "friends.add_short": "+ TEMAN",
+  "friends.empty": "Belum ada teman. Ketik nama teman di atas untuk menambah.",
+  "friends.online": "ONLINE",
+  "friends.offline_tag": "OFFLINE",
+  "friends.remove": "HAPUS",
+  "friends.block": "BLOKIR",
+  "friends.request_title": "PERMINTAAN TEMAN",
+  "friends.request_body": "{0} ingin menjadi temanmu.",
+  "friends.later": "NANTI",
+  "friends.own_name": "Itu nama temanmu sendiri.",
+  "friends.not_found": "Tidak ada pemain bernama {0}. Periksa nama dan nomornya."
 }

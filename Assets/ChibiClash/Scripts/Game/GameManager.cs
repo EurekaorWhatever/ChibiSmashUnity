@@ -136,7 +136,10 @@ namespace ChibiClash
             roomsSvc.InMatch = () => page == Page.Match || pendingOnline != null;
             roomsSvc.ScreenOpen = () => page == Page.Room;   // room starts only happen while the room screen is shown
             nameInvites = gameObject.AddComponent<Netcode.ChibiNameInvites>();   // INVITE A PLAYER BY NAME (CREATE ROOM rooms)
-            nameInvites.Bind(roomsSvc);   // name, age gate and in-match come from the room service
+            nameInvites.Bind(roomsSvc);   // name and age gate come from the room service
+            nameInvites.NameGate = QuietNameGateAsync;   // background polls never open the name window
+            nameInvites.QuietWindow = () => page != Page.QuickMatch || rooms.SearchGapOpen;   // QUICK MATCH shares the query limit
+            nameInvites.InMatch = () => InOnlineMatch || pendingOnline != null;   // invites also arrive during offline fights
             social.PreferredName = () => Netcode.ChibiSocialRules.CleanSavedName(Save.playerName);
             // Only a name claimed worldwide becomes Unity's public name (dev names skip the claim in editor / dev builds).
             social.NameVerified = n => nameRegistry.IsVerified(n) ||
@@ -169,6 +172,9 @@ namespace ChibiClash
                 if (pendingOnline != null) { Destroy(pendingOnline.gameObject); pendingOnline = null; pendingOnlineInput = null; }
                 rooms.Cancel();
                 social.ResetForAccountChange();
+                friendsLater.Clear();
+                friendsGateError = "";
+                friendsConnectFails = 0;
                 roomsSvc.ResetForAccountChange();
                 roomNameInput = null;
                 if (page == Page.Rooms || page == Page.Room || page == Page.QuickMatch) Enter(Page.Home);
@@ -210,7 +216,14 @@ namespace ChibiClash
             UpdatePendingOnline();
             // One "join" (launch count) per run, once the friends layer has signed in (never races the account restore).
             if (social != null && social.Ready && PlayerIdentity.OnlineAllowed(Save.ageBand)) nameRegistry.JoinOncePerLaunch();
-            if (nameInvites != null) nameInvites.Enabled = NameInvitesWanted;   // only on the online menu pages, never in a match
+            if (nameInvites != null)
+            {
+                nameInvites.Enabled = NoticesWanted;   // every page (user request 2026-12-02), never in an online match
+                // Off the rooms pages it looks less often: Lobby allows one query a second, shared with QUICK MATCH.
+                nameInvites.Relaxed = page != Page.Rooms && page != Page.Room;
+            }
+            UpdateFriends();
+            TrackNotice();
             WatchOnlineSounds();
             if (page == Page.Match)
             {
@@ -235,7 +248,7 @@ namespace ChibiClash
                 if (LanguageShown && !PlayerIdentity.NeedsAge(Save.ageBand) && Save.age > 0) PadLanguageInput();
                 else PadDialogInput();
                 // CREATE ROOM / JOIN ROOM windows: the gamepad moves between their buttons (keys type into the field).
-                if (roomDialog || joinDialog) PadDialogNav();
+                if (roomDialog || joinDialog || friendsDialog) PadDialogNav();
                 // Text-entry dialogs own the keyboard; only Back closes the ones that may be closed.
                 if (MenuInput.TextBack())
                 {
@@ -243,6 +256,7 @@ namespace ChibiClash
                     else if (roomDialog) { roomDialog = false; UiSound.Back(); }
                     else if (joinDialog) { joinDialog = false; UiSound.Back(); }
                     else if (nameDialog && !NeedsFirstName) { nameDialog = false; UiSound.Back(); }
+                    else if (friendsDialog) { CloseFriendsDialog(); UiSound.Back(); }
                 }
                 return;
             }
@@ -292,7 +306,7 @@ namespace ChibiClash
         }
 
         /// <summary>A modal onboarding / text-entry dialog is on screen (keyboard menu navigation is off).</summary>
-        bool DialogOpen => NeedsOnboarding || LanguageShown || nameDialog || roomDialog || joinDialog || NeedsFirstName;
+        bool DialogOpen => NeedsOnboarding || LanguageShown || nameDialog || roomDialog || joinDialog || friendsDialog || NeedsFirstName;
 
         /// <summary>Gamepad only (the keyboard is typing): D-pad moves the focus, A presses the focused button.</summary>
         static void PadDialogNav()
@@ -831,6 +845,7 @@ namespace ChibiClash
                 case "collection": Enter(Page.Collection); return;
                 case "settings": Enter(Page.Settings); return;
                 case "language": Enter(Page.Settings); OpenLanguageDialog(); return;
+                case "friends": Enter(Page.Home); OpenFriendsDialog(); return;
                 case "quickmatch":
                     if (!onlineOk) { Enter(Page.Home); Toast(Locked); return; }
                     StartQuickMatch();
@@ -1167,7 +1182,8 @@ namespace ChibiClash
             Gui.Begin();
             if (page == Page.Match && match != null)
             {
-                Gui.Interactive = wipeStart < 0f;
+                bool notice = NoticeShown;
+                Gui.Interactive = wipeStart < 0f && !(notice && !Gui.NavMode && NoticeRect.Contains(Event.current.mousePosition));
                 var choice = Hud.Draw(match, this);
                 // FPS then ping in the top-right corner, above the player panels (user request 2026-11-27).
                 if (Save.settings.showStats)
@@ -1177,23 +1193,27 @@ namespace ChibiClash
                     Gui.Text(new Rect(W - 8f - sw, 0f, sw, 15f), PerfStats.Text, 11, Gui.Paper, TextAnchor.MiddleCenter, true, false);
                 }
                 if (wipeStart < 0f) HandleMatchChoice(choice);
+                if (notice && NoticeShown) { Gui.Interactive = true; DrawNotice(); }
             }
             else
             {
-                // A room invite pop-up sits on top of the page: the page under the mouse pointer must not take its clicks.
-                bool invite = !exitPrompt && NameInviteShown;
-                Gui.Interactive = wipeStart < 0f && !exitPrompt && !(invite && InvitePopupRect.Contains(Event.current.mousePosition));
+                // The notice sits on top of the page: the page under the mouse pointer must not take its clicks.
+                bool notice = NoticeShown;
+                bool overNotice = notice && !Gui.NavMode && NoticeRect.Contains(Event.current.mousePosition);
+                Gui.Interactive = wipeStart < 0f && !exitPrompt && !overNotice;
+                if (overNotice && Event.current.isMouse) GUI.enabled = false;   // a text field under the box must not eat the click
                 DrawMenus();
+                GUI.enabled = true;
                 Gui.Alpha = 1f;
                 if (exitPrompt)
                 {
                     Gui.Interactive = wipeStart < 0f;
                     ExitModal();
                 }
-                else if (invite)
+                else if (notice && NoticeShown)
                 {
                     Gui.Interactive = wipeStart < 0f;
-                    NameInvitePopup();
+                    DrawNotice();
                 }
                 DrawToast();
             }
@@ -1276,6 +1296,12 @@ namespace ChibiClash
             {
                 DialogBackdrop(Loc.T("onboarding.your_name"));
                 NameDialog();
+                return;
+            }
+            if (friendsDialog)
+            {
+                DialogBackdrop(Loc.T("friends.title"));
+                FriendsDialog();
                 return;
             }
             if (roomDialog)

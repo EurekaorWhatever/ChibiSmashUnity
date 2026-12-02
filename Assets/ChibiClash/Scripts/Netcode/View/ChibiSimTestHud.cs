@@ -145,6 +145,7 @@ namespace ChibiClash.Netcode
                 var c = _view.FlashColor;
                 Gui.Rect(new Rect(0f, 0f, Gui.W, Gui.H), new Color(c.r, c.g, c.b, _view.FlashAlpha * 0.5f));
             }
+            WebUiLayer.End();
         }
 
         /// <summary>

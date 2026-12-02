@@ -740,7 +740,7 @@ namespace ChibiClash
                 var uv = ta > ra ? new Rect((1f - ra / ta) * 0.5f, 0f, ra / ta, 1f) : new Rect(0f, (1f - ta / ra) * 0.5f, 1f, ta / ra);
                 var col = GUI.color;
                 GUI.color = new Color(1f, 1f, 1f, Gui.Alpha);
-                GUI.DrawTextureWithTexCoords(r, thumb, uv);
+                if (!WebUiLayer.Picture(r, thumb, uv, GUI.color)) GUI.DrawTextureWithTexCoords(r, thumb, uv);
                 GUI.color = col;
                 Gui.Alpha = a0;
                 return;

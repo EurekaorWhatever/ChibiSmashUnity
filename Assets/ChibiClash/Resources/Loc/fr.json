@@ -769,5 +769,22 @@
   "settings.show_stats": "Afficher FPS / ping",
   "stats.fps": "{0} FPS",
   "stats.ping": "PING {0} ms",
-  "stats.ping_none": "PING --"
+  "stats.ping_none": "PING --",
+  "friends.title": "AMIS",
+  "friends.your_code": "VOTRE NOM D'AMI : {0}",
+  "friends.connecting": "Connexion...",
+  "friends.copied": "Copié : {0}",
+  "friends.add_hint": "Nom d'ami, comme Kira#4821",
+  "friends.add": "AJOUTER",
+  "friends.add_short": "+ AMI",
+  "friends.empty": "Pas encore d'amis. Tapez un nom ci-dessus pour en ajouter.",
+  "friends.online": "EN LIGNE",
+  "friends.offline_tag": "HORS LIGNE",
+  "friends.remove": "RETIRER",
+  "friends.block": "BLOQUER",
+  "friends.request_title": "DEMANDE D'AMI",
+  "friends.request_body": "{0} veut devenir votre ami.",
+  "friends.later": "PLUS TARD",
+  "friends.own_name": "C'est votre propre nom d'ami.",
+  "friends.not_found": "Aucun joueur ne s'appelle {0}. Vérifiez le nom et le numéro."
 }

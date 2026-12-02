@@ -769,5 +769,22 @@
   "settings.show_stats": "FPS / 핑 표시",
   "stats.fps": "{0} FPS",
   "stats.ping": "핑 {0} ms",
-  "stats.ping_none": "핑 --"
+  "stats.ping_none": "핑 --",
+  "friends.title": "친구",
+  "friends.your_code": "내 친구 이름: {0}",
+  "friends.connecting": "연결 중...",
+  "friends.copied": "복사됨: {0}",
+  "friends.add_hint": "친구 이름 (예: Kira#4821)",
+  "friends.add": "친구 추가",
+  "friends.add_short": "+ 친구",
+  "friends.empty": "아직 친구가 없습니다. 위에 친구 이름을 입력해 추가하세요.",
+  "friends.online": "온라인",
+  "friends.offline_tag": "오프라인",
+  "friends.remove": "삭제",
+  "friends.block": "차단",
+  "friends.request_title": "친구 요청",
+  "friends.request_body": "{0} 님이 친구가 되고 싶어 합니다.",
+  "friends.later": "나중에",
+  "friends.own_name": "자신의 친구 이름입니다.",
+  "friends.not_found": "{0} 플레이어가 없습니다. 이름과 숫자를 확인하세요."
 }

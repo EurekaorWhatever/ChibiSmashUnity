@@ -118,6 +118,8 @@ namespace ChibiClash.Netcode
         public const float FirstHeartbeatSeconds = 25f, HeartbeatSeconds = 30.5f;
         /// <summary>Receiving: one query per <see cref="PollSeconds"/> + up to <see cref="PollJitterSeconds"/> random.</summary>
         public const float PollSeconds = 5f, PollJitterSeconds = 1f;
+        /// <summary>Off the rooms pages the query runs this often (+ jitter); an invite lasts 60 s, so it still shows in time.</summary>
+        public const float RelaxedPollSeconds = 10f;
         /// <summary>After "too many requests": wait this long plus up to 5 s random (same as NetworkRoomManager).</summary>
         public const float RateLimitBackoffSeconds = 15f;
         /// <summary>Wait before looking for invites again when our name could not be claimed (taken / service down).</summary>
@@ -402,11 +404,11 @@ namespace ChibiClash.Netcode
         }
 
         /// <summary>Seconds to the next query for a random value <paramref name="random01"/> in [0,1].</summary>
-        public static float PollDelay(float random01)
+        public static float PollDelay(float random01, bool relaxed = false)
         {
             if (!(random01 >= 0f)) random01 = 0f;
             if (random01 > 1f) random01 = 1f;
-            return PollSeconds + PollJitterSeconds * random01;
+            return (relaxed ? RelaxedPollSeconds : PollSeconds) + PollJitterSeconds * random01;
         }
 
         /// <summary>A salt is 4..16 lower-case hex characters.</summary>

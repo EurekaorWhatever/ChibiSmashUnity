@@ -97,6 +97,19 @@ namespace ChibiClash
             return f;
         }
 
+        /// <summary>
+        /// The CJK script of a language's own name found in <paramref name="s"/> ("日本語" -> "Jpan"), or null. That name
+        /// is all Han, so <see cref="TextScript.Detect"/> alone calls it "Hans" and its font has no 日 本 語: the row drew
+        /// blank on the web (2026-12-02). Korean needs no help (Hangul is its own script).
+        /// </summary>
+        public static string EndonymScript(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return null;
+            foreach (var l in Loc.Languages)
+                if (IsCjk(l.script) && !string.IsNullOrEmpty(l.native) && s.IndexOf(l.native, System.StringComparison.Ordinal) >= 0) return l.script;
+            return null;
+        }
+
         static Font Peek(string key) => loaded.TryGetValue(key, out var f) ? f : null;
 
         static Font Load(string key)

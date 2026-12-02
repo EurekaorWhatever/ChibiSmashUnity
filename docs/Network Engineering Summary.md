@@ -1,6 +1,6 @@
 # 🌐 Network Engineering Summary: Chibi Clash
 
-🎮 Unity 6000.6.7f1 · 📡 protocol 6 · 📜 rules v27 · 👥 2-4 players online · 📅 2026-11-29
+🎮 Unity 6000.6.7f1 · 📡 protocol 6 · 📜 rules v27 · 👥 2-4 players online · 📅 2026-12-02
 
 🔗 Linked to Unity Gaming Services (Relay, Lobby and Friends turned on; Relay region tested: Singapore)
 
@@ -66,7 +66,8 @@ Rollback only works if both computers get **exactly** the same result. So the ga
 | Mode | How you connect |
 |---|---|
 | 🏠 Matchmaking (rooms) | PLAY → MATCHMAKING. Make a private room (2-4 players) and share its code. 👥 The fight starts when everyone in the room (2, 3 or 4 players) pressed OK. 3-4 players = 👑 Battle Royale. |
-| 📨 Invite by name | In your room, type a player's in-game name. They see the invite for 60 seconds on PLAY > CREATE ROOM (bottom-right card) and press join. No invites through the friends list (removed 2026-11-26). ✅ Tested with 2 games: joined in 4 seconds. |
+| 📨 Invite by name | In your room, type a player's in-game name. A box drops down from the **top of their screen** on any page or window, and in offline fights, for 60 seconds: ✅ **ACCEPT** joins the room, ❌ **DECLINE** closes it. Nothing pops up during an online match (leaving it would be a loss). 🛡️ The buttons wake up after 0.8 s, and in a running fight ACCEPT first pauses and asks SURE?, so an attack click can never accept by accident. The game looks for invites every 5-6 s on the rooms pages and every 10-11 s elsewhere. |
+| 👥 Friends | **FRIENDS** button (top right). Add a player by friend name (`Kira#48210`, shown with COPY), or press **+ FRIEND** on their seat in a room. A friend request drops down from the top too: ACCEPT, DECLINE or LATER. The list shows who is online. The friends list has no invite button: rooms invite by name. |
 | ⚡ Quick match | Vs Online → Solo. 👑 Battle Royale for up to 4. Finds the closest players first (your country → region → world). Starts at once with 4, or with 2-3 after 20 seconds. |
 | 🏢 LAN | Same Wi-Fi or network, no internet needed (PC version only) |
 | 🤖 Vs CPU / Training | Offline, the same game rules. Vs CPU: easy, medium or hard. |
@@ -162,7 +163,7 @@ the game itself gets slower when more people play.
 
 ## ✅ Testing
 
-🧪 Automatic tests check the game and network code: **2,131 passing** at the last full run (2026-11-29). GitHub runs
+🧪 Automatic tests check the game and network code: **2,152 passing** at the last full run (2026-12-02). GitHub runs
 them on every push too.
 
 - 🔐 known-result tests

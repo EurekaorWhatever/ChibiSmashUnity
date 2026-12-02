@@ -63,11 +63,11 @@
 .cob-search .cob-field::placeholder{color:rgba(154,166,188,.75);font-size:15px;opacity:1}
 .cob-search svg{position:absolute;left:12px;top:11px;width:21px;height:21px;pointer-events:none}
 .cob-list{position:relative;margin:10px 30px 0;height:266px;overflow-y:auto;overflow-x:hidden;text-align:left;
-  background:rgba(46,64,90,.6);scrollbar-width:thin;scrollbar-color:#FBE594 rgba(112,132,158,.8);overscroll-behavior:contain}
+  background:rgba(46,64,90,.6);scrollbar-width:thin;scrollbar-color:#FBE594 rgba(112,132,158,.8);overscroll-behavior:contain;scroll-snap-type:y proximity}
 .cob-list::-webkit-scrollbar{width:8px}
 .cob-list::-webkit-scrollbar-track{background:rgba(112,132,158,.8);border:1px solid rgba(46,64,90,.6)}
 .cob-list::-webkit-scrollbar-thumb{background:#FBE594;border:1px solid rgba(46,64,90,.6)}
-.cob-row{position:relative;width:calc(100% - 14px);height:36px;margin-bottom:2px;padding:0 16px;line-height:36px;font-size:18px;color:#F5F2EC;
+.cob-row{position:relative;scroll-snap-align:start;width:calc(100% - 14px);height:36px;margin-bottom:2px;padding:0 16px;line-height:36px;font-size:18px;color:#F5F2EC;
   cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cob-row:hover{background:#70849E}
 .cob-row.sel{background:#53C5F6}

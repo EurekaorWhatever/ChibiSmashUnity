@@ -200,6 +200,7 @@
     r.classList.add('cob-out');
     W.setTimeout(function () {
       r.hidden = true;
+      D.documentElement.style.overflow = '';
       r.innerHTML = '';
       r.classList.remove('cob', 'cob-out', 'cob-phone');
     }, still() ? 0 : 380);
@@ -218,6 +219,7 @@
       S.cv = r.firstChild;
       S.stage = r.lastChild;
       r.hidden = false;
+      D.documentElement.style.overflow = 'hidden';   // the page behind must not scroll (its bar showed beside the list)
       bind();
     }
     render();

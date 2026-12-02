@@ -80,12 +80,12 @@ namespace ChibiClash
         }
 
 #if UNITY_EDITOR
-        /// <summary>Editor only: open CREATE ROOM with a sample room invite waiting (screenshot of the bottom-right card).</summary>
+        /// <summary>Editor only: the HOME page with a sample room invite waiting (screenshot of the box that drops from the top).</summary>
         public void DevShowInviteCard()
         {
             DevScreenshotPrep();
             nameInvites.DevInjectSample("Kira", "Kira's room");
-            Enter(Page.Rooms);
+            Enter(Page.Home);
         }
 
         /// <summary>Editor only: open the CHARACTER COLLECTION roster screen.</summary>

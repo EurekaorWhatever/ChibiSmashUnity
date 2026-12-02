@@ -49,7 +49,33 @@ new player (its own row); the guest's first account is the same person (no secon
 - Privacy: the row holds the player name and age. Tell players in the privacy policy, and check local rules before
   release (Thailand PDPA, GDPR; some countries require parental consent for players under 13).
 
-## Player flow
+## Friends since 2026-12-02 (user request; this replaces the older ONLINE > FRIENDS flow below)
+
+Code: `Game/GameManager.Friends.cs` (window, seat button, notice box), `Netcode/ChibiSocialManager.cs` (service).
+
+- **FRIENDS** button in the top bar of the menu pages (badge = waiting requests). Window: our friend name
+  (`Name#12345`) with COPY, add by full friend name (Unity finds players only with the # number), requests (ACCEPT /
+  DECLINE / BLOCK), friends (online dot, two-click REMOVE).
+- **+ FRIEND** on another player's seat in a room adds them by player id (nothing to type).
+- The friends service connects once the menu is up, after the worldwide name claim; failures retry with back-off
+  (30 s doubling to 10 min, random part). Requests arrive by push; a refresh every 60-78 s covers a lost push.
+- **Notice box**: slides down from above the top edge on every page and window and in offline fights, for a room
+  invite (ACCEPT / DECLINE, 60 s) or a friend request (ACCEPT / DECLINE / LATER). Never during an online match, the
+  first-launch windows, the exit question or a page wipe. Nothing joins by itself.
+- There is no invite button on the friends list (decision 2026-11-26): rooms invite by name.
+- **Safety of the box** (reviews 2026-12-02): its buttons work only 0.8 s after it arrived and after the mouse buttons were
+  released; in a running fight the first ACCEPT pauses the fight and asks again; the keyboard / pad focus never jumps to
+  it by itself; the arrival sound plays at most once a minute per sender; at most 3 friend requests pop up per 10 minutes
+  (the rest only count on the FRIENDS button), each steps aside after 20 s, and a declined one does not pop up again;
+  names with blocked words show as "Player".
+- **Name gate in the background**: the invite poll and the friends service use a quiet gate (no name window, no sound)
+  and back off when the name stays refused. Only online actions the player starts open the name window.
+- **Lost connection**: when the sign-in expires (a tab that slept) the SDK stops; the game notices and connects again.
+
+The security table below dates from 2026-11-09 (friend-message invites, removed 2026-11-26). Since 2026-12-02 a friend
+request from a stranger does pop up, with the limits above.
+
+## Player flow (older ONLINE > FRIENDS page)
 
 1. ONLINE > **FRIENDS**. Unity adds a tag to your name: `Kira#4821` (shown as YOU: ...).
 2. Type a player's name and press:

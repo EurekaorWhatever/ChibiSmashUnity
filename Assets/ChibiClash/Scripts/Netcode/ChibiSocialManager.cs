@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Unity.Services.Authentication;
 using Unity.Services.Friends;
+using Unity.Services.Friends.Exceptions;
 using Unity.Services.Friends.Models;
 using Unity.Services.Friends.Notifications;
 using UnityEngine;
@@ -59,7 +60,9 @@ namespace ChibiClash.Netcode
         /// <summary>Set by the game: false (e.g. a player under 13) keeps the friends service off.</summary>
         public Func<bool> OnlineAllowed = () => true;
 
-        bool _friendsInitialised, _subscribed;
+        bool _subscribed;
+        /// <summary>Bumped when the account changes: an answer for the old account is ignored.</summary>
+        int _generation;
 
         // ================================================================== connect
 
@@ -69,20 +72,19 @@ namespace ChibiClash.Netcode
             if (Working) return;
             if (OnlineAllowed != null && !OnlineAllowed()) { SetStatus(NetworkRoomManager.NotAllowedMessage, true); return; }
             Working = true;
+            int gen = _generation;
             try
             {
                 string err = await NetworkRoomManager.EnsureSignedInAsync();
                 if (err != null) { SetStatus(err, true); return; }
                 string name = await AuthenticationService.Instance.GetPlayerNameAsync(autoGenerate: false);
-                NeedsName = string.IsNullOrEmpty(name);
-                MyName = NeedsName ? "" : ChibiSocialRules.SafeDisplayName(name);
-                if (!_friendsInitialised)
-                {
-                    await FriendsService.Instance.InitializeAsync();
-                    _friendsInitialised = true;
-                }
+                // Does nothing when it is running; after a sign-out or an expired sign-in (a tab that slept) it starts again.
+                await FriendsService.Instance.InitializeAsync();
                 Subscribe();
                 await FriendsService.Instance.SetPresenceAvailabilityAsync(Availability.Online);
+                if (this == null || gen != _generation) return;   // another account signed in meanwhile
+                NeedsName = string.IsNullOrEmpty(name);
+                MyName = NeedsName ? "" : ChibiSocialRules.SafeDisplayName(name);
                 Ready = true;
                 RebuildLists();
                 // Keep Unity's public name equal to the name chosen in the game (first sign-in or renamed offline).
@@ -93,14 +95,20 @@ namespace ChibiClash.Netcode
                     try
                     {
                         string full = await AuthenticationService.Instance.UpdatePlayerNameAsync(wanted);
+                        if (this == null || gen != _generation) return;
                         MyName = ChibiSocialRules.SafeDisplayName(full);
                         NeedsName = false;
                     }
                     catch (Exception e) { Debug.LogWarning("ChibiClash name sync: " + NetworkRoomManager.Explain(e)); }
                 }
-                SetStatus(NeedsName ? Loc.T("friends.choose_name") : Loc.T("account.signed_in_as", MyName), false);
+                SetStatus(NeedsName ? Loc.T("friends.choose_name") : "", false);
+                Debug.Log("[Friends] ready: " + Friends.Count + " friend(s), " + Requests.Count + " request(s)");
             }
-            catch (Exception e) { SetStatus(Loc.T("friends.unavailable", NetworkRoomManager.Explain(e)), true); }
+            catch (Exception e)
+            {
+                SetStatus(Loc.T("friends.unavailable", NetworkRoomManager.Explain(e)), true);
+                Debug.LogWarning("[Friends] unavailable: " + e.GetType().Name + ": " + e.Message);
+            }
             finally { Working = false; }
         }
 
@@ -135,7 +143,9 @@ namespace ChibiClash.Netcode
         {
             if (Working || !Ready) return;
             string n = ChibiSocialRules.NormalizeFriendName(name);
-            if (n == null) { SetStatus(Loc.T("friends.type_tag"), true); return; }
+            // Unity finds players by the full name only: without the #number the request could never arrive.
+            if (n == null || n.IndexOf('#') < 0) { SetStatus(Loc.T("friends.type_tag"), true); return; }
+            if (string.Equals(n, MyName, StringComparison.OrdinalIgnoreCase)) { SetStatus(Loc.T("friends.own_name"), true); return; }
             Working = true;
             try
             {
@@ -143,8 +153,58 @@ namespace ChibiClash.Netcode
                 RebuildLists();
                 SetStatus(Loc.T("friends.request_sent", ChibiSocialRules.SafeDisplayName(n)), false);
             }
-            catch (Exception e) { SetStatus(Loc.T("friends.add_failed", ChibiSocialRules.SafeDisplayName(n), NetworkRoomManager.Explain(e)), true); }
+            catch (FriendsServiceException e) when (e.StatusCode == System.Net.HttpStatusCode.NotFound || e.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            { SetStatus(Loc.T("friends.not_found", ChibiSocialRules.SafeDisplayName(n)), true); }
+            catch (Exception e) { LostIf(e); SetStatus(Loc.T("friends.add_failed", ChibiSocialRules.SafeDisplayName(n), NetworkRoomManager.Explain(e)), true); }
             finally { Working = false; }
+        }
+
+        /// <summary>
+        /// The SDK says it is not running any more (the sign-in expired): not ready, so the game connects again
+        /// (GameManager.Friends.cs, UpdateFriends).
+        /// </summary>
+        void LostIf(Exception e)
+        {
+            if (!(e is InvalidOperationException)) return;
+            Ready = false;
+            Debug.LogWarning("[Friends] connection lost, connecting again");
+        }
+
+        /// <summary>Send a friend request to a player we share a room with (their player id is known there).</summary>
+        public async void AddFriendById(string playerId, string shownName)
+        {
+            if (Working || !Ready || Knows(playerId)) return;
+            string n = ChibiSocialRules.SafeDisplayName(shownName);
+            Working = true;
+            try
+            {
+                await FriendsService.Instance.AddFriendAsync(playerId);
+                RebuildLists();
+                SetStatus(Loc.T("friends.request_sent", n), false);
+            }
+            catch (Exception e) { LostIf(e); SetStatus(Loc.T("friends.add_failed", n, NetworkRoomManager.Explain(e)), true); }
+            finally { Working = false; }
+        }
+
+        /// <summary>True when there is nothing left to add: no id, already a friend, or our request is already waiting.</summary>
+        public bool Knows(string playerId)
+        {
+            if (string.IsNullOrEmpty(playerId) || _outgoing.Contains(playerId)) return true;
+            foreach (var f in Friends) if (f.Id == playerId) return true;
+            return false;
+        }
+
+        readonly HashSet<string> _outgoing = new HashSet<string>();
+        bool _refreshing;
+
+        /// <summary>Read the lists from the service again (opening the window; a slow fallback when the push connection was lost).</summary>
+        public async void Refresh()
+        {
+            if (!Ready || Working || _refreshing) return;
+            _refreshing = true;
+            try { await FriendsService.Instance.ForceRelationshipsRefreshAsync(); if (this != null) RebuildLists(); }
+            catch (Exception e) { LostIf(e); Debug.LogWarning("[Friends] refresh: " + NetworkRoomManager.Explain(e)); }
+            finally { _refreshing = false; }
         }
 
         /// <summary>Accept a friend request (adding back makes it mutual).</summary>
@@ -165,7 +225,7 @@ namespace ChibiClash.Netcode
             if (Working || !Ready) return;
             Working = true;
             try { await call(); RebuildLists(); SetStatus(done, false); }
-            catch (Exception e) { SetStatus(NetworkRoomManager.Explain(e), true); }
+            catch (Exception e) { LostIf(e); SetStatus(NetworkRoomManager.Explain(e), true); }
             finally { Working = false; }
         }
 
@@ -205,9 +265,15 @@ namespace ChibiClash.Netcode
         {
             Friends.Clear();
             Requests.Clear();
-            if (!_friendsInitialised) return;
-            foreach (var r in FriendsService.Instance.Friends) Friends.Add(View(r));
-            foreach (var r in FriendsService.Instance.IncomingFriendRequests) Requests.Add(View(r));
+            _outgoing.Clear();
+            if (!Ready) return;
+            try
+            {
+                foreach (var r in FriendsService.Instance.OutgoingFriendRequests) if (r.Member != null) _outgoing.Add(r.Member.Id);
+                foreach (var r in FriendsService.Instance.Friends) Friends.Add(View(r));
+                foreach (var r in FriendsService.Instance.IncomingFriendRequests) Requests.Add(View(r));
+            }
+            catch (InvalidOperationException e) { LostIf(e); return; }   // called from Update too: never throws
             Friends.Sort((a, b) => a.Online != b.Online ? (a.Online ? -1 : 1) : string.CompareOrdinal(a.Name, b.Name));
         }
 
@@ -218,7 +284,8 @@ namespace ChibiClash.Netcode
             return new ChibiFriendView
             {
                 Id = m?.Id ?? "",
-                Name = ChibiSocialRules.SafeDisplayName(m?.Profile?.Name),
+                // Blocked words show as "Player": a stranger's request pops up by itself.
+                Name = ChibiSocialRules.PeerDisplayName(m?.Profile?.Name, true),
                 Online = a == Availability.Online || a == Availability.Busy || a == Availability.Away,
             };
         }
@@ -231,11 +298,13 @@ namespace ChibiClash.Netcode
         /// <summary>The signed-in account changed: forget the old account's name, friends and requests (reconnect to load the new ones).</summary>
         public void ResetForAccountChange()
         {
+            _generation++;
             Ready = false;
             MyName = "";
             NeedsName = false;
             Friends.Clear();
             Requests.Clear();
+            _outgoing.Clear();
             SetStatus("", false);
         }
 

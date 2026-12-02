@@ -769,5 +769,22 @@
   "settings.show_stats": "Ipakita ang FPS / ping",
   "stats.fps": "{0} FPS",
   "stats.ping": "PING {0} ms",
-  "stats.ping_none": "PING --"
+  "stats.ping_none": "PING --",
+  "friends.title": "MGA KAIBIGAN",
+  "friends.your_code": "PANGALAN MO SA KAIBIGAN: {0}",
+  "friends.connecting": "Kumokonekta...",
+  "friends.copied": "Nakopya: {0}",
+  "friends.add_hint": "Pangalan ng kaibigan, tulad ng Kira#4821",
+  "friends.add": "IDAGDAG",
+  "friends.add_short": "+ KAIBIGAN",
+  "friends.empty": "Wala pang kaibigan. Mag-type ng pangalan sa itaas para magdagdag.",
+  "friends.online": "ONLINE",
+  "friends.offline_tag": "OFFLINE",
+  "friends.remove": "ALISIN",
+  "friends.block": "I-BLOCK",
+  "friends.request_title": "FRIEND REQUEST",
+  "friends.request_body": "Gusto kang maging kaibigan ni {0}.",
+  "friends.later": "MAMAYA",
+  "friends.own_name": "Sarili mong pangalan iyan.",
+  "friends.not_found": "Walang manlalarong {0}. Tingnan ang pangalan at numero."
 }
