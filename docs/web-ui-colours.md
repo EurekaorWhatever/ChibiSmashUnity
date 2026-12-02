@@ -12,6 +12,7 @@ time. Pictures inside the UI and the fight itself were right. See-through layers
 |---|---|---|---|
 | Flat fill 14,23,41 | 14,23,41 | 66,85,112 | 14,23,41 |
 | 50 % white over 120,60,30 | 188,158,143 | 203,192,189 | 188,158,143 |
+| Text 245,242,236 | 245,242,236 | 245,242,236 | 245,242,236 (encoded first; the first version showed 232,226,213) |
 | Picture 14,23,41 | 14,23,41 | 14,23,41 | 14,23,41 |
 
 ## Fix (web only)
@@ -21,7 +22,8 @@ layer of plain sRGB values, over a copy of the finished fight picture; the layer
 the browser nothing runs.
 
 - Coloured pictures in the UI must be drawn with `Gui.Tex` or `WebUiLayer.Picture` (a plain `GUI.DrawTexture` of a
-  coloured picture would be too dark on the web). White shapes and text need nothing.
+  coloured picture would be too dark on the web). White shapes need nothing. Text must be drawn with `Gui.Text` / `Gui.Display`, or its colour passed through
+  `WebUiLayer.TextColor` (the GPU decodes text colours).
 - Every `Gui.Begin` needs its `Gui.End` (or `WebUiLayer.End`).
 - The log line `[WebUi] colour layer on` shows that it is in use.
 

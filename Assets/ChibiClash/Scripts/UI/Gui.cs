@@ -327,7 +327,7 @@ namespace ChibiClash
                 GUI.Label(new Rect(r.x + 1.5f, r.y + 1.5f, r.width, r.height), s, st);
             }
             SetTextColor(st, c);
-            GUI.Label(r, s, st);
+            GUI.Label(r, WebUiLayer.RichText(s), st);
         }
 
         /// <summary>
@@ -373,7 +373,7 @@ namespace ChibiClash
                 GUI.Label(new Rect(r.x + o, r.y + o, r.width, r.height), s, st);
             }
             SetTextColor(st, A(c));
-            GUI.Label(r, s, st);
+            GUI.Label(r, WebUiLayer.RichText(s), st);
             if (slant != 0f) Pop();
         }
 
@@ -383,6 +383,7 @@ namespace ChibiClash
         /// </summary>
         static void SetTextColor(GUIStyle st, Color c)
         {
+            c = WebUiLayer.TextColor(c);   // web only
             st.normal.textColor = c; st.hover.textColor = c; st.active.textColor = c; st.focused.textColor = c;
             st.onNormal.textColor = c; st.onHover.textColor = c; st.onActive.textColor = c; st.onFocused.textColor = c;
             st.normal.background = null; st.hover.background = null; st.active.background = null; st.focused.background = null;

@@ -18,7 +18,8 @@ namespace ChibiClash
     /// Fix: <see cref="Begin"/> sends the frame's UI to its own layer that holds plain sRGB values, on top of a copy of
     /// the finished fight picture (<see cref="CopyScene"/>, a URP pass); <see cref="End"/> puts the layer on the screen,
     /// decoded once so the screen's encoding gives the right value back. Textures are decoded by the GPU when sampled,
-    /// so pictures inside the UI go through <see cref="Picture"/>. Checked with a WebGL test build (exact RGB).
+    /// so pictures inside the UI go through <see cref="Picture"/>; text colours are decoded too, so they are encoded first
+    /// (<see cref="TextColor"/>, <see cref="RichText"/>). Checked with a WebGL test build (exact RGB).
     /// Main thread only (OnGUI and rendering).
     /// <example><code>
     /// Gui.Begin();                                       // calls WebUiLayer.Begin
@@ -132,6 +133,34 @@ namespace ChibiClash
         }
 
         /// <summary>
+        /// Text colour for the layer. Unlike fills, IMGUI text has its colour decoded by the GPU (2026-12-02: text came out
+        /// darker, 245,242,236 showed as 232,226,213), so it is encoded first. The same colour when the layer is not in use.
+        /// </summary>
+        public static Color TextColor(Color c) => mat == null ? c : EncodeText(c);
+
+        /// <summary>sRGB encoding of the colour channels (alpha unchanged); the GPU's decoding undoes it.</summary>
+        public static Color EncodeText(Color c) => new Color(Mathf.LinearToGammaSpace(c.r), Mathf.LinearToGammaSpace(c.g), Mathf.LinearToGammaSpace(c.b), c.a);
+
+        static readonly Dictionary<string, string> richTexts = new Dictionary<string, string>();
+
+        /// <summary>The same for the colours inside rich text (&lt;color=#RRGGBB&gt;). Cached; plain text is returned as it is.</summary>
+        public static string RichText(string s)
+        {
+            if (mat == null || s.IndexOf("<color=#", System.StringComparison.Ordinal) < 0) return s;
+            if (richTexts.TryGetValue(s, out var v)) return v;
+            if (richTexts.Count > 512) richTexts.Clear();
+            return richTexts[s] = EncodeRichText(s);
+        }
+
+        /// <summary>Encodes every &lt;color=#RRGGBB&gt; / &lt;color=#RRGGBBAA&gt; tag; anything else stays.</summary>
+        public static string EncodeRichText(string s) =>
+            System.Text.RegularExpressions.Regex.Replace(s, "<color=#([0-9A-Fa-f]{6})([0-9A-Fa-f]{2})?>", m =>
+            {
+                ColorUtility.TryParseHtmlString("#" + m.Groups[1].Value, out var c);
+                return "<color=#" + ColorUtility.ToHtmlStringRGB(EncodeText(c)) + m.Groups[2].Value + ">";
+            });
+
+        /// <summary>
         /// Text-field skin for the layer: the same backgrounds as textures the GPU does not decode (a GUIStyle draws
         /// them itself, so <see cref="Picture"/> cannot). Does nothing when the layer is not in use.
         /// </summary>
@@ -144,6 +173,7 @@ namespace ChibiClash
 
         static void Raw(GUIStyleState s)
         {
+            s.textColor = EncodeText(s.textColor);
             var src = s.background;
             if (src == null) return;
             if (!rawCopies.TryGetValue(src, out var copy))

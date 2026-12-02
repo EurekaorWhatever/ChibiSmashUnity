@@ -161,7 +161,7 @@ namespace ChibiClash
             {
                 Backdrop();
                 NavBar();
-                var a = BeginPage("04", Loc.T("nav.collection"), Loc.T("collection.kicker"));
+                var a = BeginPage("03", Loc.T("nav.collection"), Loc.T("collection.kicker"));
                 ArmoryTab(a);
                 EndPage();
                 if (Gui.Button(new Rect(W - 230f, 70f, 190f, 36f), Loc.T("coll.roster_button"), Gui.P2, 14)) collArmory = false;

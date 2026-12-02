@@ -495,8 +495,8 @@ namespace ChibiClash
 
         // ---------------------------------------------------------------- navigation
 
-        static readonly string[] NavNames = { "nav.home", "nav.play", "nav.training", "nav.arcade", "nav.collection", "nav.settings" };   // Loc keys
-        static readonly Page[] NavPages = { Page.Home, Page.Play, Page.Training, Page.Arcade, Page.Collection, Page.Settings };
+        static readonly string[] NavNames = { "nav.home", "nav.play", "nav.training", "nav.collection", "nav.settings" };   // Loc keys
+        static readonly Page[] NavPages = { Page.Home, Page.Play, Page.Training, Page.Collection, Page.Settings };
 
         static bool IsNavPage(Page p) => Array.IndexOf(NavPages, p) >= 0;
 
@@ -816,7 +816,7 @@ namespace ChibiClash
         /// Jump straight to a screen (editor testing / automation): home, play (or brawl), online (the Vs Online play
         /// styles), matchmaking / rooms / local (the MATCHMAKING rooms screen), createroom / joinroom (that screen with its
         /// pop-up open), quickmatch (Vs Online QUICK MATCH, starts a real regional search), cpu (Vs CPU character select
-        /// with the difficulty), select, precheck, training, arcade, collection (or armory), settings, changename (the
+        /// with the difficulty), select, precheck, training, collection (or armory), settings, changename (the
         /// change-name window), language (the LANGUAGE window over SETTINGS).
         /// </summary>
         public void ShowScreen(string screen)
@@ -840,7 +840,6 @@ namespace ChibiClash
                 case "vscpu": SetupSelect(true, false, false); Enter(Page.Select); return;
                 case "changename": Enter(Page.Settings); OpenNameDialog(); return;
                 case "training": Enter(Page.Training); return;
-                case "arcade": Enter(Page.Arcade); return;
                 case "armory":
                 case "collection": Enter(Page.Collection); return;
                 case "settings": Enter(Page.Settings); return;

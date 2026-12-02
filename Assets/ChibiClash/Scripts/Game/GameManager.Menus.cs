@@ -11,13 +11,12 @@ namespace ChibiClash
     public partial class GameManager
     {
         // Loc keys, drawn through Loc.T
-        static readonly string[] HomeItems = { "home.play", "home.training", "home.arcade", "home.collection", "home.settings", "home.exit" };
+        static readonly string[] HomeItems = { "home.play", "home.training", "home.collection", "home.settings", "home.exit" };
         // Loc keys, drawn through Loc.T
         static readonly string[] HomeDesc =
         {
             "home.play_desc",
             "home.training_desc",
-            "home.arcade_desc",
             "home.collection_desc",
             "home.settings_desc",
             "home.exit_desc",
@@ -345,9 +344,8 @@ namespace ChibiClash
             {
                 case 0: Go(Page.Play); break;
                 case 1: Go(Page.Training); break;
-                case 2: Go(Page.Arcade); break;
-                case 3: Go(Page.Collection); break;
-                case 4: Go(Page.Settings); break;
+                case 2: Go(Page.Collection); break;
+                case 3: Go(Page.Settings); break;
                 default: OpenExitPrompt(); break;
             }
         }
@@ -745,7 +743,7 @@ namespace ChibiClash
         {
             Backdrop();
             NavBar();
-            var a = BeginPage("05", Loc.T("nav.settings"), Loc.T("settings.kicker"));
+            var a = BeginPage("04", Loc.T("nav.settings"), Loc.T("settings.kicker"));
             SettingsTab(a);
             EndPage();
             Gui.HintBar(listening ? Loc.T("settings.listening_hint") : Loc.T("nav.settings"), Gui.Key("WASD", "D-PAD"), Loc.T("hint.move"), Gui.Key("SPACE", "A"), Loc.T("hint.select"), Gui.Key("ESC", "B"), Loc.T("common.back"), Gui.Key("Q / E", "LB / RB"), Loc.T("hint.tabs"));

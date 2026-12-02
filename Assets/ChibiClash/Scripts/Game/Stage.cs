@@ -49,8 +49,8 @@ namespace ChibiClash
         /// <summary>Stage i's tagline in the current language.</summary>
         public static string TaglineText(int i) => i >= 0 && i < TaglineKeys.Length ? Loc.T(TaglineKeys[i]) : Taglines[i];
 
-        /// <summary>Order stages are offered in menus: the five design stages first, then the classics (ST-1).</summary>
-        public static readonly int[] MenuOrder = { 3, 4, 5, 6, 7, 0, 1, 2 };
+        /// <summary>Order stages are offered in menus: the five design stages (the classics, 0-2, were removed from the menus 2026-12-02; the sim keeps them for tests and replays).</summary>
+        public static readonly int[] MenuOrder = { 3, 4, 5, 6, 7 };
         /// <summary>Default stage for new matches (Mountain of the Beginning).</summary>
         public const int DefaultStage = 3;
 
