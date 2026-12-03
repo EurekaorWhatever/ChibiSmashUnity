@@ -141,3 +141,6 @@ Assets/**/production.meta
 # Content packs built into the player by ContentBuild (removed again after the build)
 /Assets/StreamingAssets/Content/
 /Assets/StreamingAssets/Content.meta
+
+# Exported player name list (Chibi Clash > Export Player Names (CSV)): player data, never committed
+/PlayerNames/

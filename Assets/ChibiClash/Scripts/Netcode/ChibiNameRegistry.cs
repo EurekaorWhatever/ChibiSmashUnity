@@ -64,6 +64,12 @@ namespace ChibiClash.Netcode
             await Run("join", null, null);   // a failed count is not retried this run (no request storm when offline)
         }
 
+        /// <summary>
+        /// Sign in and call the script with any action; returns its JSON text, or null when sign-in failed. No timeout:
+        /// for editor tools only (Chibi Clash > Export Player Names (CSV)), never the game's own flows.
+        /// </summary>
+        public Task<string> CallRawAsync(string action, string name) => SignInThenCall(action, name);
+
         /// <summary>Registered players and total launches.</summary>
         public Task<ChibiNameReply> StatsAsync() => Run("stats", null, null);
 

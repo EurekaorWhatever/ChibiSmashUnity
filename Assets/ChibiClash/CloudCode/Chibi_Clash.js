@@ -11,6 +11,9 @@
  *   check {name}  { status: "available" | "taken" | "yours" | "invalid" } (reserves nothing).
  *   join          count this player's launch, at most once per UTC day. { status: "ok" }.
  *   stats         { status: "ok", players, joins }.
+ *   export {name = shard 0..255}  every name in that shard: { status: "ok", names: [{ name, claimedAt }] }. Only for the
+ *                 player ids in EXPORT_PLAYER_IDS (the developer's editor; menu Chibi Clash > Export Player Names (CSV)).
+ *                 Player ids are never returned. Others get { status: "invalid", playerId } (their own id, for setup).
  * Errors that are the server's fault come back as { status: "error" } so the game can fall back to offline rules.
  *
  * Storage: Cloud Save PRIVATE custom items (only server code with the service token can read or write them; players
@@ -42,6 +45,8 @@ const NAME_MIN = 3, NAME_MAX = 16;
 const SETTLE_MS = 300;          // wait before the read-back that confirms we still own a freshly created name
 const COUNTER_TRIES = 6;        // writeLock retries for a counter under contention
 const JOIN_SETTLE_MS = 150;     // join marker read-back delay (same idea as SETTLE_MS)
+// Player ids allowed to run "export" (filled by the editor menu Chibi Clash > Export Player Names (CSV)).
+const EXPORT_PLAYER_IDS = [];
 const RENAME_COOLDOWN_MS = 60000; // one rename per player per minute (stops rename loops filling a shard's 2000 keys)
 
 const BLOCKED = ["fuck", "shit", "bitch", "cunt", "dick", "cock", "pussy", "whore", "slut", "porn", "rape", "nazi",
@@ -224,6 +229,25 @@ async function stats(api, projectId) {
   return out;
 }
 
+/** Every name in one shard of chibi-names (pages of 20, at most 2000 keys per custom ID). Names and dates only. */
+async function exportShard(api, projectId, me, shardText) {
+  if (!EXPORT_PLAYER_IDS.includes(me)) return { status: "invalid", reason: "Not allowed.", playerId: me };
+  const n = parseInt(shardText, 10);
+  if (!(n >= 0 && n < SHARDS)) return { status: "invalid", reason: "Bad shard." };
+  const customId = NAMES + "-" + n.toString(16).padStart(2, "0");
+  const names = [];
+  let after;
+  for (let page = 0; page < 110; page++) {
+    const res = await api.getPrivateCustomItems(projectId, customId, undefined, after);
+    const results = (res && res.data && res.data.results) || [];
+    for (const i of results)
+      if (i.value && typeof i.value.name === "string") names.push({ name: i.value.name, claimedAt: Number(i.value.claimedAt) || 0 });
+    if (results.length === 0 || !(res.data.links && res.data.links.next)) break;
+    after = results[results.length - 1].key;
+  }
+  return { status: "ok", names };
+}
+
 module.exports = async ({ params, context, logger }) => {
   const me = context.playerId;
   // Player ids are Cloud Save keys in chibi-name-owners: refuse anything that is not a plain id (and calls without a player).
@@ -238,6 +262,7 @@ module.exports = async ({ params, context, logger }) => {
       case "check": return await check(api, projectId, me, name);
       case "join": return await join(api, projectId, me, logger);
       case "stats": return await stats(api, projectId);
+      case "export": return await exportShard(api, projectId, me, name);
       default: return { status: "invalid", reason: "Unknown action." };
     }
   } catch (e) {
