@@ -96,39 +96,48 @@ namespace ChibiClash
             });
             await Step("pack-pose-model", () => Require(ContentPacks.Load<ModelAsset>("Models/movenet_lightning"), "Models/movenet_lightning"));
 
-            await Step("services-sign-in", async () =>
+            // A player whose saved age does not allow online play (under 13) never signs in, not even through this test
+            // link (security review 2026-12-03). A fresh profile with no age yet (the CI smoke test) still runs it.
+            var gm = FindAnyObjectByType<GameManager>();
+            bool childProfile = gm != null && gm.Save != null && !PlayerIdentity.NeedsAge(gm.Save.ageBand) &&
+                                !PlayerIdentity.OnlineAllowed(gm.Save.ageBand);
+            if (childProfile) UnityEngine.Debug.Log("[SelfTest] online steps skipped: this player's age does not allow online play");
+            else
             {
-                string err = await WithTimeout(NetworkRoomManager.EnsureSignedInAsync(), ServiceTimeoutSeconds, "sign-in");
-                if (err != null) throw new Exception(err);
-            });
-            await Step("name-server-stats", async () =>
-            {
-                // never throws: failure comes back as ServiceUnavailable. Up to 3 tries (2 s, 4 s apart), like a player
-                // retrying: one transient Cloud Code hiccup from the CI runner must not block a deploy (2026-11-29 run).
-                ChibiNameReply r = default;
-                for (int attempt = 0; attempt < 3; attempt++)
+                await Step("services-sign-in", async () =>
                 {
-                    if (attempt > 0)
+                    string err = await WithTimeout(NetworkRoomManager.EnsureSignedInAsync(), ServiceTimeoutSeconds, "sign-in");
+                    if (err != null) throw new Exception(err);
+                });
+                await Step("name-server-stats", async () =>
+                {
+                    // never throws: failure comes back as ServiceUnavailable. Up to 3 tries (2 s, 4 s apart), like a player
+                    // retrying: one transient Cloud Code hiccup from the CI runner must not block a deploy (2026-11-29 run).
+                    ChibiNameReply r = default;
+                    for (int attempt = 0; attempt < 3; attempt++)
                     {
-                        float until = Time.realtimeSinceStartup + 2f * attempt;
-                        while (Time.realtimeSinceStartup < until) await Task.Yield();
+                        if (attempt > 0)
+                        {
+                            float until = Time.realtimeSinceStartup + 2f * attempt;
+                            while (Time.realtimeSinceStartup < until) await Task.Yield();
+                        }
+                        r = await new ChibiNameRegistry().StatsAsync();
+                        if (r.Status != ChibiNameStatus.ServiceUnavailable) break;
+                        Debug.Log("[SelfTest] name-server-stats attempt " + (attempt + 1) + " unavailable");
                     }
-                    r = await new ChibiNameRegistry().StatsAsync();
-                    if (r.Status != ChibiNameStatus.ServiceUnavailable) break;
-                    Debug.Log("[SelfTest] name-server-stats attempt " + (attempt + 1) + " unavailable");
-                }
-                if (r.Status == ChibiNameStatus.ServiceUnavailable) throw new Exception("name server unavailable after 3 tries");
-            });
-            await Step("lobby-query", async () =>
-            {
-                var resp = await WithTimeout(LobbyService.Instance.QueryLobbiesAsync(new QueryLobbiesOptions { Count = 1 }), ServiceTimeoutSeconds, "lobby query");
-                if (resp == null) throw new Exception("null response");
-            });
-            await Step("relay-regions", async () =>
-            {
-                var regions = await WithTimeout(RelayService.Instance.ListRegionsAsync(), ServiceTimeoutSeconds, "relay regions");
-                if (regions == null || regions.Count == 0) throw new Exception("no Relay regions");
-            });
+                    if (r.Status == ChibiNameStatus.ServiceUnavailable) throw new Exception("name server unavailable after 3 tries");
+                });
+                await Step("lobby-query", async () =>
+                {
+                    var resp = await WithTimeout(LobbyService.Instance.QueryLobbiesAsync(new QueryLobbiesOptions { Count = 1 }), ServiceTimeoutSeconds, "lobby query");
+                    if (resp == null) throw new Exception("null response");
+                });
+                await Step("relay-regions", async () =>
+                {
+                    var regions = await WithTimeout(RelayService.Instance.ListRegionsAsync(), ServiceTimeoutSeconds, "relay regions");
+                    if (regions == null || regions.Count == 0) throw new Exception("no Relay regions");
+                });
+            }
             await Step("pose-inference", RunPoseInference);
 
             if (failed.Count == 0) Debug.Log("[SelfTest] PASS " + checks + " checks in " + total.ElapsedMilliseconds + " ms");

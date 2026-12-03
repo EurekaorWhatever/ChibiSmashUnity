@@ -337,7 +337,19 @@
           navigator.serviceWorker.register("sw.js").catch(function (e) {
             console.warn("[Web] offline helper not installed: " + e);
           });
+          // First visit: this page and its small files loaded before the helper started, so save them now; then a
+          // reload with no Wi-Fi still opens the game. One file failing never stops the others.
+          navigator.serviceWorker.ready.then(function () {
+            return caches.open("chibi-clash-offline-v2").then(function (c) {
+              [location.pathname, loaderUrl, "TemplateData/onboarding.js", "TemplateData/onboarding.css",
+               "TemplateData/onboarding-strings.js", "TemplateData/favicon.ico"].forEach(function (u) {
+                c.match(u).then(function (hit) { if (!hit) c.add(u).catch(function () {}); });
+              });
+            });
+          }).catch(function () {});
         }
+        // Ask the browser to keep the saved game files under storage pressure (phones may clear them otherwise).
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
         ccStartOnboarding();
         var script = document.createElement("script");
         script.src = loaderUrl;

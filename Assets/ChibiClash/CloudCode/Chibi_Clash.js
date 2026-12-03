@@ -241,7 +241,7 @@ async function exportShard(api, projectId, me, shardText) {
     const res = await api.getPrivateCustomItems(projectId, customId, undefined, after);
     const results = (res && res.data && res.data.results) || [];
     for (const i of results)
-      if (i.value && typeof i.value.name === "string") names.push({ name: i.value.name, claimedAt: Number(i.value.claimedAt) || 0 });
+      if (i.value && typeof i.value.name === "string") names.push({ name: i.value.name, claimedAt: Date.parse(i.value.claimedAt || "") || 0 });
     if (results.length === 0 || !(res.data.links && res.data.links.next)) break;
     after = results[results.length - 1].key;
   }

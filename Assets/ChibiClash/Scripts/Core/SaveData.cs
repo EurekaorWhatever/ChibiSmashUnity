@@ -136,7 +136,7 @@ namespace ChibiClash
         public const int PullCost = 100;
         public const int TenPullCost = 900;
         /// <summary>Layout version of this class; <see cref="Migrate"/> upgrades older saves to it.</summary>
-        public const int SchemaVersion = 1;
+        public const int SchemaVersion = 2;
         /// <summary>Coins are clamped to 0..MaxCoins on load (an edited save cannot overflow the shop).</summary>
         public const int MaxCoins = 9_999_999;
 
@@ -255,6 +255,9 @@ namespace ChibiClash
         public void Migrate()
         {
             // 0 -> 1: nothing to move.
+            // 1 -> 2 (2026-12-03): saves from before "camera off by default" had the camera switched on for the player,
+            // not by them. Turn it off once; the player can switch it back on in SETTINGS or TRAINING.
+            if (schemaVersion < 2 && settings != null) settings.useWebcam = false;
         }
 
         /// <summary>
@@ -305,6 +308,7 @@ namespace ChibiClash
             // First launch: the camera starts OFF; the player turns it on in SETTINGS or TRAINING if they want it (user
             // request 2026-11-29). A choice already saved (camInit) is kept.
             if (!settings.camInit) { settings.useWebcam = false; settings.camInit = true; }
+            settings.cpuDifficulty = Mathf.Clamp(settings.cpuDifficulty, 0, 3);   // indexes the 4 difficulty names
             foreach (var def in ClassDef.All)
             {
                 var id = Skin.Default(def.type).id;

@@ -280,12 +280,12 @@ namespace ChibiClash
         /// <summary>Claim the saved name worldwide in the background (skipped offline, under 13, dev names).</summary>
         void StartClaim(string n)
         {
-            bool canClaim = PlayerIdentity.OnlineAllowed(Save.ageBand) && InternetUp &&
-                            !Netcode.ChibiNameRegistryRules.MaySkipClaim(Application.isEditor, Debug.isDebugBuild, n);
-            if (!canClaim) return;
+            if (!PlayerIdentity.OnlineAllowed(Save.ageBand) ||
+                Netcode.ChibiNameRegistryRules.MaySkipClaim(Application.isEditor, Debug.isDebugBuild, n)) return;
+            if (!InternetUp) { ClaimAgainLater(n); return; }   // no Wi-Fi now: check once it is back
             System.Threading.Tasks.Task<Netcode.ChibiNameReply> claim;
             try { claim = nameRegistry.ClaimAsync(n); }
-            catch (System.Exception) { return; }   // checked again before any online play
+            catch (System.Exception) { ClaimAgainLater(n); return; }
             FinishClaimLater(claim, n);
         }
 
@@ -322,16 +322,42 @@ namespace ChibiClash
         void RejectName(string n, string err)
         {
             if (Save.playerName != n) return;
+            if (NameRejectMustWait)
+            {
+                // Never in the middle of a room, a search, a fight or an online start: shown back in the menus.
+                deferredRejectName = n;
+                deferredRejectError = err;
+                return;
+            }
+            deferredRejectName = "";
             string back = lastOwnedName ?? "";
             if (back == n) back = "";
             Save.playerName = back;
             Save.Save();
-            if (back.Length > 0) PushClaimedName(back);
+            if (back.Length > 0)
+            {
+                PushClaimedName(back);
+                if (!nameRegistry.IsVerified(back)) StartClaim(back);   // the old name is checked too
+            }
             bool wasOpen = nameDialog;
-            if (!wasOpen) OpenNameDialog();
-            nameInput = n;
+            if (!wasOpen) { OpenNameDialog(); nameInput = n; }   // an open window keeps what the player is typing
             nameError = err;
             UiSound.Error();
+        }
+
+        /// <summary>A taken-name answer that arrived during a room, a search, a fight or an online start.</summary>
+        string deferredRejectName = "", deferredRejectError = "";
+
+        bool NameRejectMustWait => page == Page.Room || page == Page.QuickMatch || page == Page.Match ||
+                                   page == Page.Loading || pendingOnline != null;
+
+        /// <summary>Called every frame: show a waiting taken-name answer once the player is back in the menus.</summary>
+        void ApplyDeferredNameReject()
+        {
+            if (deferredRejectName.Length == 0 || NameRejectMustWait) return;
+            string n = deferredRejectName;
+            deferredRejectName = "";
+            RejectName(n, deferredRejectError);
         }
 
         /// <summary>
@@ -342,15 +368,17 @@ namespace ChibiClash
         {
             if (claimRetryFor == n) return;   // one waiting retry per name
             claimRetryFor = n;
+            int token = ++claimRetryToken;   // a newer retry (another name, or the same name again) replaces this one
             await Awaitable.WaitForSecondsAsync(RenameRetrySeconds);   // no timer threads on the web
-            if (this == null) return;
-            if (claimRetryFor == n) claimRetryFor = "";
+            if (this == null || token != claimRetryToken) return;
+            claimRetryFor = "";
             if (Save.playerName != n || nameRegistry.IsVerified(n)) return;
             StartClaim(n);
         }
 
         /// <summary>The name a retry is waiting for ("" when none).</summary>
         string claimRetryFor = "";
+        int claimRetryToken;
         /// <summary>The name server did not answer for this name: online play goes on without waiting for it again
         /// until this time (weak Wi-Fi must not add 10 s to every online start).</summary>
         string nameCheckSkippedFor = "";
@@ -378,7 +406,8 @@ namespace ChibiClash
         /// links: checked in its sign-in step) and ChibiRoomService.NameGate (create / join a room), so no screen, deep
         /// link or invite path can go online with an unclaimed name. Returns null when our saved name is ours worldwide
         /// (claimed once per session), else the reason to show. Taken: the name window also opens with "This name is
-        /// already taken". Service down: refused in release builds; editor / development builds go on (dev automation).
+        /// already taken". Name server not answering (weak Wi-Fi): online play goes on and the name is checked again in the
+        /// background (user 2026-12-03: the venue Wi-Fi must never block play).
         /// </summary>
         async System.Threading.Tasks.Task<string> EnsureOnlineNameAsync()
         {
@@ -437,7 +466,12 @@ namespace ChibiClash
                 try { r = await nameRegistry.CheckAsync(n); }
                 catch (System.Exception) { r = Netcode.ChibiNameReply.Unavailable; }
                 if (this == null) return Loc.T("common.cancelled");
-                if (r.Status != Netcode.ChibiNameStatus.Taken) return null;
+                if (r.Status != Netcode.ChibiNameStatus.Taken)
+                {
+                    nameCheckSkippedFor = n;   // the next online press does not wait for the server again
+                    nameCheckSkipUntil = Time.unscaledTime + RenameRetrySeconds * 2f;
+                    return null;
+                }
                 onlineNameRefused = true;
                 return Netcode.ChibiNameRegistryRules.TakenMessage;
             }

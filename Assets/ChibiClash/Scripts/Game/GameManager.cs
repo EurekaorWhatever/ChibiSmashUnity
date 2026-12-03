@@ -212,6 +212,7 @@ namespace ChibiClash
             PerfStats.PingMs = page == Page.Match && match != null ? match.PingMs : -1;
             UpdateWipe();
             UpdatePendingOnline();
+            ApplyDeferredNameReject();
             // One "join" (launch count) per run, once the friends layer has signed in (never races the account restore).
             if (social != null && social.Ready && PlayerIdentity.OnlineAllowed(Save.ageBand)) nameRegistry.JoinOncePerLaunch();
             if (nameInvites != null)
@@ -754,7 +755,7 @@ namespace ChibiClash
         }
 
         /// <summary>Skip the menus and start a match directly (editor testing / automation).</summary>
-        public ChibiMatch QuickMatch(FighterClass p1, FighterClass p2, bool vsCpu, int stage = 0, bool training = false)
+        public ChibiMatch QuickMatch(FighterClass p1, FighterClass p2, bool vsCpu, int stage = StageBuilder.DefaultStage, bool training = false)
         {
             FinishLoadingNow();
             CancelWipe();
@@ -777,7 +778,7 @@ namespace ChibiClash
         /// any menu: Vs CPU stays 1v1 (user PDF). Resets <c>pending</c> to a 1v1 afterwards so menus are unchanged.
         /// </summary>
         /// <example><code>FindAnyObjectByType&lt;GameManager&gt;().DevQuickMatch4(4, team: false, stage: 3);</code></example>
-        public ChibiMatch DevQuickMatch4(int players = 4, bool team = false, int stage = 0)
+        public ChibiMatch DevQuickMatch4(int players = 4, bool team = false, int stage = StageBuilder.DefaultStage)
         {
             if (!(Application.isEditor || Debug.isDebugBuild)) return null;
             FinishLoadingNow();

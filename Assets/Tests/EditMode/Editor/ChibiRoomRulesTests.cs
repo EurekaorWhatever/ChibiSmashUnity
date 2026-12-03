@@ -16,7 +16,7 @@ namespace ChibiClash.Tests
             new ChibiRoomRawPlayer { Id = id, Name = name, Class = cls, Passive = "0", Ready = ready ? "1" : "0", Start = start };
 
         static ChibiRoomSnapshot Room(string go = "", string relay = "", params ChibiRoomRawPlayer[] players) =>
-            ChibiRoomRules.Snapshot("lobby1", "Kira's Dojo", "k7q2px", Host, "2", go, relay, new List<ChibiRoomRawPlayer>(players));
+            ChibiRoomRules.Snapshot("lobby1", "Kira's Dojo", "k7q2px", Host, "5", go, relay, new List<ChibiRoomRawPlayer>(players));
 
         // ================================================================== snapshot
 
@@ -30,7 +30,7 @@ namespace ChibiClash.Tests
             Assert.AreEqual("Kira", s.Slots[0].Name, "self-reported names show without the #tag");
             Assert.AreEqual(FighterClass.Magic, s.Slots[1].Class);
             Assert.AreEqual("K7Q2PX", s.Code);
-            Assert.AreEqual(2, s.Stage);
+            Assert.AreEqual(5, s.Stage);
             Assert.AreEqual("Kira's Dojo", s.Name);
         }
 
@@ -48,7 +48,7 @@ namespace ChibiClash.Tests
             Assert.IsFalse(s.Slots[0].Name.Contains("<"), s.Slots[0].Name);
             Assert.IsFalse(s.Slots[0].Ready, "a player with an invalid fighter is never ready");
             Assert.AreEqual("", s.Slots[0].StartNonce, "oversized nonce dropped");
-            Assert.AreEqual(0, s.Stage, "out-of-range stage -> 0");
+            Assert.AreEqual(ChibiRoomRules.DefaultRoomStage, s.Stage, "out-of-range stage -> the default room stage");
             Assert.AreEqual("", s.Go, "oversized go dropped");
             Assert.AreEqual("", s.Code, "invalid code dropped");
             Assert.IsFalse(s.Name.Contains("<"), s.Name);
@@ -253,9 +253,10 @@ namespace ChibiClash.Tests
             Assert.AreEqual("go7", s.Slots[1].Ack);
         }
 
-        [TestCase(null, 0)] [TestCase("1", 1)] [TestCase("2", 2)] [TestCase("-1", 0)] [TestCase("abc", 0)]
-        [TestCase("3", 3)] [TestCase("7", 7)] [TestCase("8", 0)]   // rules v20: stages 0..7 (ST-1)
-        [TestCase(" 3", 0)] [TestCase("99999999999", 0)] [TestCase("+3", 0)] [TestCase("03", 3)]   // SEC-001: strict digits
+        // Rooms play the five menu stages 3..7; missing, garbage and the removed classics 0-2 play stage 3.
+        [TestCase(null, 3)] [TestCase("0", 3)] [TestCase("1", 3)] [TestCase("2", 3)] [TestCase("-1", 3)] [TestCase("abc", 3)]
+        [TestCase("3", 3)] [TestCase("5", 5)] [TestCase("7", 7)] [TestCase("8", 3)]
+        [TestCase(" 4", 3)] [TestCase("99999999999", 3)] [TestCase("+4", 3)] [TestCase("04", 4)]   // SEC-001: strict digits
         public void ParseStage_Range(string raw, int expected) => Assert.AreEqual(expected, ChibiRoomRules.ParseStage(raw));
 
         [TestCase(null, false)] [TestCase("1", false)] [TestCase("0", true)] [TestCase("off", false)] [TestCase("", false)]

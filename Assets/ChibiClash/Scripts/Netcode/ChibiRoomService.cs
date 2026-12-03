@@ -122,7 +122,7 @@ namespace ChibiClash.Netcode
         public FighterClass PickClass => _class;
         public int PickPassive => _passive;
         /// <summary>The host's stage choice for the next fight (0..7).</summary>
-        public int Stage => Current != null ? Current.Stage : 0;
+        public int Stage => Current != null ? Current.Stage : ChibiRoomRules.DefaultRoomStage;
         /// <summary>The host's hazards choice for the next fight (ST-5; true = on, the default).</summary>
         public bool HazardsOn => Current == null || !Current.HazardsOff;
 

@@ -213,7 +213,8 @@ namespace ChibiClash
             public bool Started;
             public UnityWebRequest Web;
             public AssetBundleCreateRequest File;
-            public bool ZeroCrc;               // retry without the CRC check after a CRC failure
+            public bool ZeroCrc;               // CRC failure: web asks for a fresh copy (never the saved one); disk skips the check
+            public ulong LastBytes;            // bytes received at the last progress check (web stall detection)
             public float SimLeft;              // editor simulation
             public float StallTime;            // seconds without download progress
             public float FailedAt = -1f;       // realtime of the last failure (background retry)
@@ -225,6 +226,7 @@ namespace ChibiClash
         static ContentIndex index;
         static UnityWebRequest indexWeb;
         static bool indexFailed;
+        static bool indexBust;   // the last index answer was empty: the next request skips saved copies
         static float indexRetryAt;
         static float indexStartedAt;
         static bool simulate;
@@ -252,6 +254,7 @@ namespace ChibiClash
             prefetchT0 = -1f;
             allLogged = false;
             indexFailed = false;
+            indexBust = false;
             if (indexWeb != null) { indexWeb.Dispose(); indexWeb = null; }
 #if UNITY_EDITOR
             editorKeys = null;
@@ -623,7 +626,8 @@ namespace ChibiClash
                 // the player build (Application.buildGUID): new on every build, so a deploy always fetches the new index,
                 // yet the same for every visit of one build, so GitHub's CDN and the browser cache can serve it. A unique
                 // per-request query (tried first) missed the CDN every time: ~2 s TTFB before any pack could start.
-                indexWeb = UnityWebRequest.Get(loc + "?v=" + IndexVersion());
+                // After an empty answer, ask past every saved copy (&r=; sw.js never answers it from its cache).
+                indexWeb = UnityWebRequest.Get(loc + "?v=" + IndexVersion() + (indexBust ? "&r=" + DateTime.UtcNow.Ticks : ""));
                 indexWeb.SendWebRequest();
                 indexStartedAt = Time.realtimeSinceStartup;
                 return;
@@ -637,6 +641,16 @@ namespace ChibiClash
             {
                 index = ContentIndex.Parse(indexWeb.downloadHandler.text);
                 Debug.Log("[ContentPacks] index loaded: " + index.Count + " packs");
+                if (index.Count > 0) indexBust = false;
+                if (index.Count == 0)
+                {
+                    // An empty or broken answer (a captive portal page, a cut-off file): ask again like a network error.
+                    index = null;
+                    indexBust = true;
+                    indexFailed = true;
+                    indexRetryAt = Time.realtimeSinceStartup + 3f;
+                    FailAll("content index was empty");
+                }
             }
             else { indexFailed = true; indexRetryAt = Time.realtimeSinceStartup + 3f; FailAll("content index: " + indexWeb.error); }
             indexWeb.Dispose();
@@ -677,7 +691,13 @@ namespace ChibiClash
                 if (IsWeb)
                 {
                     var hash = Hash128.Parse(e.hash);
-                    p.Web = UnityWebRequestAssetBundle.GetAssetBundle(loc, hash, p.ZeroCrc ? 0u : e.crc);
+                    // The pack's hash in its URL: a new deploy is a new URL (never an old copy from the CDN, the browser
+                    // or sw.js), and one build's pack can be kept and reused offline. After a CRC failure the check stays
+                    // on and the retry asks for a fresh download (&r=, which sw.js never answers from its saved copy).
+                    string url = loc + "?h=" + Uri.EscapeDataString(e.hash) +
+                                 (p.ZeroCrc ? "&r=" + DateTime.UtcNow.Ticks.ToString() : "");
+                    p.LastBytes = 0;
+                    p.Web = UnityWebRequestAssetBundle.GetAssetBundle(url, hash, e.crc);
                     p.Web.SendWebRequest();
                 }
                 else p.File = AssetBundle.LoadFromFileAsync(loc, p.ZeroCrc ? 0u : e.crc);
@@ -685,9 +705,10 @@ namespace ChibiClash
             }
             if (p.Web != null)
             {
-                float got = p.Web.downloadProgress;
-                if (got > p.Progress + 0.0001f) p.StallTime = 0f; else p.StallTime += dt;
-                p.Progress = Mathf.Max(p.Progress, got);
+                // Stalled = no new bytes (downloadProgress can stay 0 when the server sends no length, e.g. gzip).
+                ulong bytes = p.Web.downloadedBytes;
+                if (bytes > p.LastBytes) { p.LastBytes = bytes; p.StallTime = 0f; } else p.StallTime += dt;
+                p.Progress = Mathf.Max(p.Progress, p.Web.downloadProgress);
                 if (!p.Web.isDone)
                 {
                     // A connection that died without an error would wait forever: cancel it and try again.

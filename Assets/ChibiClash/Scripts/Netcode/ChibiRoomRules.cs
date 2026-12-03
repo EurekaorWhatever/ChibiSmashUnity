@@ -198,19 +198,23 @@ namespace ChibiClash.Netcode
             return true;
         }
 
-        /// <summary>Stage index 0..7 (rules v20, ST-1; anything else -> 0).</summary>
-        /// <remarks>SEC-001: strict: 1-2 ASCII digits only (no sign, spaces or overflow); anything else is 0.</remarks>
+        /// <summary>A room's stage: one of the five menu stages 3..7; anything else (missing, garbage, a removed classic
+        /// stage 0-2 from an older build) is <see cref="DefaultRoomStage"/>.</summary>
+        /// <remarks>SEC-001: strict: 1-2 ASCII digits only (no sign, spaces or overflow).</remarks>
         public static int ParseStage(string stage)
         {
-            if (string.IsNullOrEmpty(stage) || stage.Length > 2) return 0;
+            if (string.IsNullOrEmpty(stage) || stage.Length > 2) return DefaultRoomStage;
             int v = 0;
             foreach (char c in stage)
             {
-                if (c < '0' || c > '9') return 0;
+                if (c < '0' || c > '9') return DefaultRoomStage;
                 v = v * 10 + (c - '0');
             }
-            return v < ChibiStageTable.Count ? v : 0;
+            return v >= FirstRoomStage && v < ChibiStageTable.Count ? v : DefaultRoomStage;
         }
+
+        /// <summary>Rooms offer stages 3..7 (the classics 0-2 left the menus 2026-12-02); 3 = Mountain of the Beginning.</summary>
+        public const int FirstRoomStage = 3, DefaultRoomStage = 3;
 
         /// <summary>Room hazards key "hz" (ST-5): exactly "0" means off; anything else (absent, "1", garbage) means on.</summary>
         public static bool ParseHazardsOff(string hz) => hz == "0";
