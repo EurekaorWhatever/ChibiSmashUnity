@@ -126,7 +126,6 @@ namespace ChibiClash
                 }
                 if (enter && Event.current.type == EventType.KeyDown) Event.current.Use();
             }
-            Gui.Text(new Rect(r.x, r.yMax - 30f, r.width, 22f), Loc.T("age.pad_hint"), 12, Gui.Muted);
         }
 
         void OpenRoomDialog()
