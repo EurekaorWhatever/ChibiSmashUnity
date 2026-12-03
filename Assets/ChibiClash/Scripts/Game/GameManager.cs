@@ -141,9 +141,7 @@ namespace ChibiClash
             nameInvites.QuietWindow = () => page != Page.QuickMatch || rooms.SearchGapOpen;   // QUICK MATCH shares the query limit
             nameInvites.InMatch = () => InOnlineMatch || pendingOnline != null;   // invites also arrive during offline fights
             social.PreferredName = () => Netcode.ChibiSocialRules.CleanSavedName(Save.playerName);
-            // Only a name claimed worldwide becomes Unity's public name (dev names skip the claim in editor / dev builds).
-            social.NameVerified = n => nameRegistry.IsVerified(n) ||
-                                       Netcode.ChibiNameRegistryRules.MaySkipClaim(Application.isEditor, Debug.isDebugBuild, n);
+            // Any name becomes Unity's public name at once, claimed or not (user 2026-12-03: names are free).
             // Age gate enforced inside both services too, not only by the menu (no side path can start online play).
             rooms.OnlineAllowed = () => PlayerIdentity.OnlineAllowed(Save.ageBand);
             social.OnlineAllowed = () => PlayerIdentity.OnlineAllowed(Save.ageBand);

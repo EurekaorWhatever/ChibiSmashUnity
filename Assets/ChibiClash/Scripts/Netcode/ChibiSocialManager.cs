@@ -89,18 +89,7 @@ namespace ChibiClash.Netcode
                 RebuildLists();
                 // Keep Unity's public name equal to the name chosen in the game (first sign-in or renamed offline).
                 string wanted = PreferredName?.Invoke() ?? "";
-                if (ChibiSocialRules.ValidateName(wanted) == null && NameVerified(wanted) &&
-                    !string.Equals(ChibiSocialRules.BaseName(MyName), wanted, StringComparison.Ordinal))
-                {
-                    try
-                    {
-                        string full = await AuthenticationService.Instance.UpdatePlayerNameAsync(wanted);
-                        if (this == null || gen != _generation) return;
-                        MyName = ChibiSocialRules.SafeDisplayName(full);
-                        NeedsName = false;
-                    }
-                    catch (Exception e) { Debug.LogWarning("ChibiClash name sync: " + NetworkRoomManager.Explain(e)); }
-                }
+                if (ChibiSocialRules.ValidateName(wanted) == null && NameVerified(wanted)) QueueName(wanted);
                 SetStatus(NeedsName ? Loc.T("friends.choose_name") : "", false);
                 Debug.Log("[Friends] ready: " + Friends.Count + " friend(s), " + Requests.Count + " request(s)");
             }
@@ -117,23 +106,68 @@ namespace ChibiClash.Netcode
         /// the tag can change with the name, so friends see the new name on their list automatically (they are linked
         /// by player id, not by name).
         /// </summary>
-        public async void SetName(string name)
+        public void SetName(string name)
         {
-            if (Working || !Ready) return;
             name = (name ?? "").Trim();
             string err = ChibiSocialRules.ValidateName(name);
             if (err != null) { SetStatus(err, true); return; }
-            if (!NameVerified(name)) return;   // unclaimed name: pushed later, once the name gate confirmed it
-            Working = true;
+            if (!NameVerified(name)) return;
+            QueueName(name);
+        }
+
+        /// <summary>The newest name still to push to Unity (null: nothing waiting).</summary>
+        string _pendingName;
+        bool _nameSyncRunning;
+
+        /// <summary>Longest wait for one name update before it counts as failed (weak Wi-Fi must not hang it).</summary>
+        const float NameUpdateTimeoutSeconds = 15f;
+
+        /// <summary>
+        /// Remember the newest name and push it. Weak or no Wi-Fi: one loop retries (backoff up to 60 s) until Unity has
+        /// the newest name; a rename meanwhile simply replaces the waiting one. Not connected yet: <see cref="Connect"/>
+        /// pushes the game's name once it is. Never sets <see cref="Working"/>, so the friends screen is never blocked.
+        /// </summary>
+        void QueueName(string name)
+        {
+            _pendingName = name;
+            if (Ready && !_nameSyncRunning) SyncNameLoop();
+        }
+
+        async void SyncNameLoop()
+        {
+            _nameSyncRunning = true;
+            int gen = _generation, fails = 0;
             try
             {
-                string full = await AuthenticationService.Instance.UpdatePlayerNameAsync(name);
-                MyName = ChibiSocialRules.SafeDisplayName(full);
-                NeedsName = false;
-                SetStatus(Loc.T("friends.your_name_is", MyName), false);
+                while (this != null && gen == _generation && Ready)
+                {
+                    string want = _pendingName;
+                    if (want == null || string.Equals(ChibiSocialRules.BaseName(MyName), want, StringComparison.Ordinal))
+                    {
+                        if (_pendingName == want) { _pendingName = null; return; }
+                        continue;
+                    }
+                    Task<string> work;
+                    try { work = AuthenticationService.Instance.UpdatePlayerNameAsync(want); }
+                    catch (Exception e) { work = Task.FromException<string>(e); }
+                    float deadline = Time.realtimeSinceStartup + NameUpdateTimeoutSeconds;
+                    while (!work.IsCompleted && Time.realtimeSinceStartup < deadline) await Task.Yield();
+                    if (this == null || gen != _generation) return;
+                    if (work.IsCompleted && !work.IsFaulted && !work.IsCanceled)
+                    {
+                        MyName = ChibiSocialRules.SafeDisplayName(work.Result);
+                        NeedsName = false;
+                        fails = 0;
+                        if (_pendingName == want) _pendingName = null;
+                        continue;
+                    }
+                    // Observe a late fault without a thread-pool hop (WebGL has no threads).
+                    _ = work.ContinueWith(t => { var _ = t.Exception; }, TaskContinuationOptions.ExecuteSynchronously);
+                    Debug.LogWarning("ChibiClash name sync: " + (work.IsFaulted ? NetworkRoomManager.Explain(work.Exception?.InnerException ?? work.Exception) : "timed out"));
+                    await Awaitable.WaitForSecondsAsync(ChibiBackoff.Delay(fails++, 2f, 60f, UnityEngine.Random.value));
+                }
             }
-            catch (Exception e) { SetStatus(Loc.T("friends.set_name_failed", NetworkRoomManager.Explain(e)), true); }
-            finally { Working = false; }
+            finally { _nameSyncRunning = false; }
         }
 
         // ================================================================== friends
@@ -299,6 +333,7 @@ namespace ChibiClash.Netcode
         public void ResetForAccountChange()
         {
             _generation++;
+            _pendingName = null;
             Ready = false;
             MyName = "";
             NeedsName = false;

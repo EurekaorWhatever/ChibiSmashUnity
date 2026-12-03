@@ -263,17 +263,23 @@ namespace ChibiClash
         }
 
         /// <summary>
-        /// SAVE / LET'S FIGHT in the name window: the name passed ChibiSocialRules.ValidateName; now claim it worldwide.
-        /// Taken: "This name is already taken", the window stays open. Offline, under 13 or service down: the name is
-        /// saved locally as unverified and claimed before the first online flow (<see cref="EnsureOnlineNameAsync"/>).
-        /// The claim always ends (ChibiNameRegistry's deadline covers sign-in too), so the window never stays stuck.
+        /// SAVE / LET'S FIGHT in the name window. The name is used at once, everywhere (user 2026-12-03: no lag, no
+        /// block); the server's one list of every name in use checks it in the background. Another player owns it: the
+        /// name goes back to the last one and the window opens with "This name is already taken" (user 2026-12-03: no
+        /// two players with the same name). Offline or no answer: kept, and checked again later.
         /// </summary>
         void ClaimAndSaveName(string n)
         {
-            // The new name is ours at once, everywhere (user 2026-12-03: changing the name must not lag or block). The
-            // worldwide check runs in the background; only a name someone else already owns brings the window back.
             nameError = "";
+            string cur = Netcode.ChibiSocialRules.CleanSavedName(Save.playerName);
+            if (cur.Length > 0 && cur != n && (lastOwnedName == null || nameRegistry.IsVerified(cur))) lastOwnedName = cur;
             CommitName(n, verified: false);
+            StartClaim(n);
+        }
+
+        /// <summary>Claim the saved name worldwide in the background (skipped offline, under 13, dev names).</summary>
+        void StartClaim(string n)
+        {
             bool canClaim = PlayerIdentity.OnlineAllowed(Save.ageBand) && InternetUp &&
                             !Netcode.ChibiNameRegistryRules.MaySkipClaim(Application.isEditor, Debug.isDebugBuild, n);
             if (!canClaim) return;
@@ -283,10 +289,13 @@ namespace ChibiClash
             FinishClaimLater(claim, n);
         }
 
+        /// <summary>The last name the server confirmed as ours this session (where a taken name goes back to).</summary>
+        string lastOwnedName;
+
         /// <summary>
-        /// The background name claim answered. Ours: Unity's public name (what friends see) follows. Taken: kept anyway,
-        /// names may be shared. Refused by the server's rules, and still the saved name: the name window opens again. No answer (weak Wi-Fi): nothing now;
-        /// the online name gate checks it again before any online play.
+        /// The background claim answered (and the name is still the saved one). Ours: Unity's public name follows. Taken
+        /// or refused: undo and say why. Rename limit: ask the server whether the name is free (it answers at once), and
+        /// claim it again after the limit. No answer (weak Wi-Fi): claim again later.
         /// </summary>
         async void FinishClaimLater(System.Threading.Tasks.Task<Netcode.ChibiNameReply> claim, string n)
         {
@@ -294,31 +303,58 @@ namespace ChibiClash
             try { r = await claim; }
             catch (System.Exception) { return; }
             if (this == null || Save.playerName != n) return;   // renamed again meanwhile
-            if (Netcode.ChibiNameRegistryRules.IsOwned(r.Status)) { PushClaimedName(n); return; }
-            if (r.Status == Netcode.ChibiNameStatus.ServiceUnavailable) return;
-            if (r.Status == Netcode.ChibiNameStatus.TooSoon) { ClaimAgainLater(n); return; }
-            if (r.Status == Netcode.ChibiNameStatus.Taken) return;   // shared names are allowed; nothing to tell
-            string err = Netcode.ChibiNameRegistryRules.DialogError(r.Status) ?? Loc.T("name.choose_different");
-            bool wasOpen = nameDialog;
-            if (!wasOpen) OpenNameDialog();
-            nameError = err;
-            if (!wasOpen) UiSound.Error();
+            if (Netcode.ChibiNameRegistryRules.IsOwned(r.Status)) { lastOwnedName = n; PushClaimedName(n); return; }
+            if (r.Status == Netcode.ChibiNameStatus.ServiceUnavailable) { ClaimAgainLater(n); return; }
+            if (r.Status == Netcode.ChibiNameStatus.TooSoon)
+            {
+                ClaimAgainLater(n);
+                try { r = await nameRegistry.CheckAsync(n); }
+                catch (System.Exception) { return; }
+                if (this == null || Save.playerName != n || r.Status != Netcode.ChibiNameStatus.Taken) return;
+            }
+            RejectName(n, Netcode.ChibiNameRegistryRules.DialogError(r.Status) ?? Loc.T("name.choose_different"));
         }
 
         /// <summary>
-        /// The server takes one new name per player per minute (it keeps its name list from filling up). The player is
-        /// never told: the name is already theirs on this device, and the claim is simply tried again a little later
-        /// (user 2026-12-03: change the name any time, freely). A newer name cancels the old retry.
+        /// The name <paramref name="n"/> belongs to someone else (or the server refused it): go back to the last good
+        /// name and open the name window with what was typed and the reason, so the player can pick another one.
+        /// </summary>
+        void RejectName(string n, string err)
+        {
+            if (Save.playerName != n) return;
+            string back = lastOwnedName ?? "";
+            if (back == n) back = "";
+            Save.playerName = back;
+            Save.Save();
+            if (back.Length > 0) PushClaimedName(back);
+            bool wasOpen = nameDialog;
+            if (!wasOpen) OpenNameDialog();
+            nameInput = n;
+            nameError = err;
+            UiSound.Error();
+        }
+
+        /// <summary>
+        /// The server takes one new name per player per minute and may not answer on weak Wi-Fi: the claim is simply
+        /// tried again a little later, without telling the player. A newer name cancels the old retry.
         /// </summary>
         async void ClaimAgainLater(string n)
         {
+            if (claimRetryFor == n) return;   // one waiting retry per name
+            claimRetryFor = n;
             await Awaitable.WaitForSecondsAsync(RenameRetrySeconds);   // no timer threads on the web
-            if (this == null || Save.playerName != n || nameRegistry.IsVerified(n)) return;
-            System.Threading.Tasks.Task<Netcode.ChibiNameReply> claim;
-            try { claim = nameRegistry.ClaimAsync(n); }
-            catch (System.Exception) { return; }
-            FinishClaimLater(claim, n);
+            if (this == null) return;
+            if (claimRetryFor == n) claimRetryFor = "";
+            if (Save.playerName != n || nameRegistry.IsVerified(n)) return;
+            StartClaim(n);
         }
+
+        /// <summary>The name a retry is waiting for ("" when none).</summary>
+        string claimRetryFor = "";
+        /// <summary>The name server did not answer for this name: online play goes on without waiting for it again
+        /// until this time (weak Wi-Fi must not add 10 s to every online start).</summary>
+        string nameCheckSkippedFor = "";
+        float nameCheckSkipUntil;
 
         /// <summary>Wait before claiming again after the server's rename limit (its limit is 60 s).</summary>
         const float RenameRetrySeconds = 65f;
@@ -370,6 +406,8 @@ namespace ChibiClash
         System.Threading.Tasks.Task<string> QuietNameGateAsync()
         {
             string n = Netcode.ChibiSocialRules.CleanSavedName(Save.playerName);
+            if (n.Length > 0 && n == nameCheckSkippedFor && Time.unscaledTime < nameCheckSkipUntil)
+                return System.Threading.Tasks.Task.FromResult<string>(null);
             if (n.Length > 0 && (nameRegistry.IsVerified(n) ||
                                  Netcode.ChibiNameRegistryRules.MaySkipClaim(Application.isEditor, Debug.isDebugBuild, n)))
                 return System.Threading.Tasks.Task.FromResult<string>(null);
@@ -391,14 +429,29 @@ namespace ChibiClash
             if (this == null) return Loc.T("common.cancelled");
             // SEC-003: the saved name changed while we waited: this answer is about the old name, check the new one.
             if (Netcode.ChibiSocialRules.CleanSavedName(Save.playerName) != n) return await QuietNameGateAsync();
-            if (Netcode.ChibiNameRegistryRules.IsOwned(r.Status)) { PushClaimedName(n); return null; }
-            if (r.Status == Netcode.ChibiNameStatus.TooSoon) { ClaimAgainLater(n); return null; }
-            if (r.Status == Netcode.ChibiNameStatus.Taken) return null;   // shared names are allowed (user 2026-12-03)
+            if (Netcode.ChibiNameRegistryRules.IsOwned(r.Status)) { lastOwnedName = n; PushClaimedName(n); return null; }
+            if (r.Status == Netcode.ChibiNameStatus.TooSoon)
+            {
+                // Renamed under a minute ago: the server can still say whether someone else owns the name.
+                ClaimAgainLater(n);
+                try { r = await nameRegistry.CheckAsync(n); }
+                catch (System.Exception) { r = Netcode.ChibiNameReply.Unavailable; }
+                if (this == null) return Loc.T("common.cancelled");
+                if (r.Status != Netcode.ChibiNameStatus.Taken) return null;
+                onlineNameRefused = true;
+                return Netcode.ChibiNameRegistryRules.TakenMessage;
+            }
             if (r.Status == Netcode.ChibiNameStatus.ServiceUnavailable)
-                return Netcode.ChibiNameRegistryRules.MaySkipClaim(Application.isEditor, Debug.isDebugBuild, n, r.Status)
-                    ? null : Netcode.ChibiNameRegistryRules.UnavailableMessage;
+            {
+                // Weak Wi-Fi: a name server that does not answer never stops online play; the name is checked again
+                // in the background (taken: the name window says so then).
+                nameCheckSkippedFor = n;
+                nameCheckSkipUntil = Time.unscaledTime + RenameRetrySeconds * 2f;
+                ClaimAgainLater(n);
+                return null;
+            }
             onlineNameRefused = true;
-            return Netcode.ChibiNameRegistryRules.DialogError(r.Status) ?? Loc.T("name.choose_different");
+            return Netcode.ChibiNameRegistryRules.DialogError(r.Status) ?? Netcode.ChibiNameRegistryRules.TakenMessage;
         }
 
         /// <summary>
