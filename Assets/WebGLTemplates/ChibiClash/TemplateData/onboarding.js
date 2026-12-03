@@ -236,8 +236,7 @@
     if (st === 'age') {
       h = '<div class="cob-panel">' +
         '<div class="cob-title"><span class="cob-d" id="cob-t">' + esc(T('age.title')) + '</span></div>' +
-        '<div class="cob-body" id="cob-b">' + esc(T('age.body')) + '</div>' +
-        '<input class="cob-field cob-age" id="cob-age" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" aria-labelledby="cob-t" aria-describedby="cob-b cob-e">' +
+        '<input class="cob-field cob-age" id="cob-age" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" aria-labelledby="cob-t" aria-describedby="cob-e">' +
         '<div class="cob-err" id="cob-e" role="alert">' + esc(S.err) + '</div>' +
         button('next', esc(T('common.next'))) +
         '<div class="cob-hint">' + esc(T('age.pad_hint')) + '</div></div>';

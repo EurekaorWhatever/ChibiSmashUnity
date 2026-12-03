@@ -98,8 +98,6 @@ namespace ChibiClash
             var r = DialogRect(660f, 300f);
             Gui.Box(r, Gui.P2);
             Gui.Display(new Rect(r.x, r.y + 14f, r.width, 44f), Loc.T("age.title"), 36, Gui.Paper, TextAnchor.MiddleCenter);
-            Gui.Text(new Rect(r.x + 30f, r.y + 62f, r.width - 60f, 40f),
-                     Loc.T("age.body"), 13, Gui.Muted, TextAnchor.UpperCenter, false);
 
             bool enter = EnterPressed() || TakePadSubmit();
             var field = new Rect(r.x + r.width * 0.5f - 90f, r.y + 106f, 180f, 56f);
