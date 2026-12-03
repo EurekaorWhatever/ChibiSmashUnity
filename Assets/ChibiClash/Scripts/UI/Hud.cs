@@ -59,7 +59,8 @@ namespace ChibiClash
             Timer(m);
             if (m.Config.training) TrainingReadout(m);
 
-            if (settings.showCvOverlay)
+            // The camera panel only when the camera is on: with it off the box only said "camera off" (2026-12-03).
+            if (settings.showCvOverlay && settings.useWebcam)
             {
                 for (int i = 0; i < 2; i++)
                 {

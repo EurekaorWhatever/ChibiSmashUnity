@@ -63,7 +63,13 @@ namespace ChibiClash
         /// <summary>Character ids (CharacterRoster ids).</summary>
         public static readonly string[] FighterIds = { "Kaia", "Bruna", "Ren", "Lyra", "Taro" };
 
-        const int MaxAttempts = 3;
+        /// <summary>Tries per pack before it reports a failure: 1, 2, 4, 8, 8 s apart (about 23 s), for weak venue Wi-Fi.</summary>
+        const int MaxAttempts = 6;
+        const float MaxBackoffSeconds = 8f;
+        /// <summary>A download whose progress has not moved for this long is cancelled and tried again (a dead connection).</summary>
+        const float StallSeconds = 20f;
+        /// <summary>A pack that failed in the background is tried again this long later (the connection may be back).</summary>
+        const float BackgroundRetrySeconds = 30f;
 
         // ------------------------------------------------------------------------------------------------ mapping
 
@@ -209,6 +215,8 @@ namespace ChibiClash
             public AssetBundleCreateRequest File;
             public bool ZeroCrc;               // retry without the CRC check after a CRC failure
             public float SimLeft;              // editor simulation
+            public float StallTime;            // seconds without download progress
+            public float FailedAt = -1f;       // realtime of the last failure (background retry)
         }
 
         static readonly Dictionary<string, Pack> packs = new Dictionary<string, Pack>(StringComparer.OrdinalIgnoreCase);
@@ -218,6 +226,7 @@ namespace ChibiClash
         static UnityWebRequest indexWeb;
         static bool indexFailed;
         static float indexRetryAt;
+        static float indexStartedAt;
         static bool simulate;
         static float prefetchT0 = -1f;      // realtime of the first Prefetch call (the all-packs-ready log)
         static bool allLogged;
@@ -423,7 +432,7 @@ namespace ChibiClash
             {
                 if (Direct) continue;
                 var p = Get(n);
-                if (p.State == PackState.Failed) { p.State = PackState.NotLoaded; p.Attempts = 0; p.Error = ""; p.Backoff = false; p.Started = false; }
+                if (p.State == PackState.Failed) { p.State = PackState.NotLoaded; p.Attempts = 0; p.Error = ""; p.Backoff = false; p.Started = false; p.FailedAt = -1f; }
                 if (p.State == PackState.NotLoaded) Begin(p);
             }
             EnsureDriver();
@@ -491,6 +500,7 @@ namespace ChibiClash
                 if (real) Step(p, dt); else StepSim(p, dt);
             }
             // background queue: only when nothing foreground is pending and nothing is downloading
+            if (ops.Count == 0 && prefetchQueue.Count == 0 && !AnyDownloading()) RequeueFailed();
             if (ops.Count == 0 && prefetchQueue.Count > 0 && !AnyDownloading())
             {
                 while (prefetchQueue.Count > 0)
@@ -514,6 +524,18 @@ namespace ChibiClash
                 Debug.Log("[ContentPacks] all packs ready: " + AllPacks().Length + " packs, " +
                           (bytes / (1024.0 * 1024.0)).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB in " +
                           Mathf.RoundToInt((Time.realtimeSinceStartup - prefetchT0) * 1000f) + " ms");
+            }
+        }
+
+        /// <summary>Background: packs that failed a while ago go back in the queue, so they arrive once the network is back.</summary>
+        static void RequeueFailed()
+        {
+            float now = Time.realtimeSinceStartup;
+            foreach (var p in packs.Values)
+            {
+                if (p.State != PackState.Failed || p.FailedAt < 0f || now - p.FailedAt < BackgroundRetrySeconds) continue;
+                p.State = PackState.NotLoaded; p.Attempts = 0; p.Error = ""; p.Backoff = false; p.Started = false; p.FailedAt = -1f;
+                prefetchQueue.Add(p.Name);
             }
         }
 
@@ -603,9 +625,14 @@ namespace ChibiClash
                 // per-request query (tried first) missed the CDN every time: ~2 s TTFB before any pack could start.
                 indexWeb = UnityWebRequest.Get(loc + "?v=" + IndexVersion());
                 indexWeb.SendWebRequest();
+                indexStartedAt = Time.realtimeSinceStartup;
                 return;
             }
-            if (!indexWeb.isDone) return;
+            if (!indexWeb.isDone)
+            {
+                if (Time.realtimeSinceStartup - indexStartedAt > StallSeconds) indexWeb.Abort();   // a dead connection
+                return;
+            }
             if (indexWeb.result == UnityWebRequest.Result.Success)
             {
                 index = ContentIndex.Parse(indexWeb.downloadHandler.text);
@@ -646,6 +673,7 @@ namespace ChibiClash
                 if (!index.TryGet(p.Name, out var e)) { Fail(p, "pack " + p.Name + " is not in the content index"); return; }
                 string loc = PackFolderUrlOrPath() + p.Name;
                 p.Started = true;
+                p.StallTime = 0f;
                 if (IsWeb)
                 {
                     var hash = Hash128.Parse(e.hash);
@@ -657,8 +685,15 @@ namespace ChibiClash
             }
             if (p.Web != null)
             {
-                p.Progress = Mathf.Max(p.Progress, p.Web.downloadProgress);
-                if (!p.Web.isDone) return;
+                float got = p.Web.downloadProgress;
+                if (got > p.Progress + 0.0001f) p.StallTime = 0f; else p.StallTime += dt;
+                p.Progress = Mathf.Max(p.Progress, got);
+                if (!p.Web.isDone)
+                {
+                    // A connection that died without an error would wait forever: cancel it and try again.
+                    if (p.StallTime > StallSeconds) { p.StallTime = 0f; p.Web.Abort(); }
+                    return;
+                }
                 if (p.Web.result == UnityWebRequest.Result.Success)
                 {
                     var b = DownloadHandlerAssetBundle.GetContent(p.Web);
@@ -696,7 +731,7 @@ namespace ChibiClash
             p.Attempts++;
             if (p.Attempts >= MaxAttempts) { Fail(p, why); return; }
             p.Backoff = true;
-            p.Wait = Mathf.Pow(2f, p.Attempts - 1);                // 1 s, 2 s
+            p.Wait = Mathf.Min(MaxBackoffSeconds, Mathf.Pow(2f, p.Attempts - 1));   // 1, 2, 4, 8, 8 s
         }
 
         static void Fail(Pack p, string why)
@@ -704,6 +739,7 @@ namespace ChibiClash
             p.State = PackState.Failed;
             p.Error = why ?? "download failed";
             p.Started = false;
+            p.FailedAt = Time.realtimeSinceStartup;
             Debug.LogWarning("[ContentPacks] FAILED " + p.Name + ": " + p.Error);
         }
 

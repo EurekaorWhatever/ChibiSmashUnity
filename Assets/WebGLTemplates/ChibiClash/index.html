@@ -332,6 +332,12 @@
         console.error("[Web] this browser has no WebAssembly SIMD or exceptions; the game was not loaded");
         ccShowError(T.old, "", false);
       } else {
+        // Offline helper (sw.js): after one visit the game opens and plays even when the venue Wi-Fi drops.
+        if ("serviceWorker" in navigator && (location.protocol == "https:" || location.hostname == "localhost")) {
+          navigator.serviceWorker.register("sw.js").catch(function (e) {
+            console.warn("[Web] offline helper not installed: " + e);
+          });
+        }
         ccStartOnboarding();
         var script = document.createElement("script");
         script.src = loaderUrl;

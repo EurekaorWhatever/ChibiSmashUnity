@@ -97,6 +97,7 @@ namespace ChibiClash.Netcode
         /// <summary>Invite queries answered "too many requests" in a row (drives the exponential back-off).</summary>
         int _throttles;
         int _gateFails;
+        int _signInFails;
 
         // Outgoing beacon.
         string _outId = "", _outCode = "";
@@ -258,7 +259,14 @@ namespace ChibiClash.Netcode
             try
             {
                 string err = await NetworkRoomManager.EnsureSignedInAsync();
-                if (err != null) { _pollAt = Time.unscaledTime + ChibiNameInviteRules.RateLimitBackoffSeconds; return; }
+                if (err != null)
+                {
+                    // No sign-in (offline, weak Wi-Fi): 15 s, 30 s, ... 5 min (+ random part), so a dead connection is not
+                    // asked again every few seconds while the player fights offline.
+                    _pollAt = Time.unscaledTime + ChibiBackoff.Delay(_signInFails++, ChibiNameInviteRules.RateLimitBackoffSeconds, 300f, UnityEngine.Random.value);
+                    return;
+                }
+                _signInFails = 0;
                 string me = MyId;
                 if (me != _myIdSeen)
                 {
