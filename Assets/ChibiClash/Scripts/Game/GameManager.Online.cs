@@ -81,11 +81,10 @@ namespace ChibiClash
         bool NeedsFirstName => Netcode.ChibiSocialRules.CleanSavedName(Save.playerName).Length == 0;
 
         /// <summary>
-        /// The name to show for us: the signed-in name without Unity's "#4821" (names are unique worldwide without it, and
-        /// the full one is only needed in the FRIENDS window), else the saved one.
+        /// The name to show for us everywhere (menus, rooms, matches): the name the player chose, at once after a change.
+        /// Unity's tagged name ("Kira#48210") follows in the background and is shown only in the FRIENDS window.
         /// </summary>
-        string DisplayedName() =>
-            social != null && social.Ready && !social.NeedsName ? Netcode.ChibiSocialRules.BaseName(social.MyName) : Netcode.ChibiSocialRules.CleanSavedName(Save.playerName);
+        string DisplayedName() => Netcode.ChibiSocialRules.CleanSavedName(Save.playerName);
 
         Rect DialogRect(float w, float h) => new Rect(W * 0.5f - w * 0.5f, Mathf.Max(130f, H * 0.5f - h * 0.5f - 30f), w, h);
 
@@ -269,22 +268,60 @@ namespace ChibiClash
         /// saved locally as unverified and claimed before the first online flow (<see cref="EnsureOnlineNameAsync"/>).
         /// The claim always ends (ChibiNameRegistry's deadline covers sign-in too), so the window never stays stuck.
         /// </summary>
-        async void ClaimAndSaveName(string n)
+        void ClaimAndSaveName(string n)
         {
+            // The new name is ours at once, everywhere (user 2026-12-03: changing the name must not lag or block). The
+            // worldwide check runs in the background; only a name someone else already owns brings the window back.
+            nameError = "";
+            CommitName(n, verified: false);
             bool canClaim = PlayerIdentity.OnlineAllowed(Save.ageBand) && InternetUp &&
                             !Netcode.ChibiNameRegistryRules.MaySkipClaim(Application.isEditor, Debug.isDebugBuild, n);
-            if (!canClaim) { CommitName(n, verified: false); return; }
-            nameClaiming = true;
-            nameError = "";
-            Netcode.ChibiNameReply r;
-            try { r = await nameRegistry.ClaimAsync(n); }
-            catch (System.Exception) { r = Netcode.ChibiNameReply.Unavailable; }   // never thrown today; belt and braces
-            finally { nameClaiming = false; }
-            if (this == null) return;   // left Play Mode while waiting
-            string err = Netcode.ChibiNameRegistryRules.DialogError(r.Status);
-            if (err != null) { nameError = err; UiSound.Error(); return; }
-            CommitName(n, verified: r.Status != Netcode.ChibiNameStatus.ServiceUnavailable);
+            if (!canClaim) return;
+            System.Threading.Tasks.Task<Netcode.ChibiNameReply> claim;
+            try { claim = nameRegistry.ClaimAsync(n); }
+            catch (System.Exception) { return; }   // checked again before any online play
+            FinishClaimLater(claim, n);
         }
+
+        /// <summary>
+        /// The background name claim answered. Ours: Unity's public name (what friends see) follows. Taken: kept anyway,
+        /// names may be shared. Refused by the server's rules, and still the saved name: the name window opens again. No answer (weak Wi-Fi): nothing now;
+        /// the online name gate checks it again before any online play.
+        /// </summary>
+        async void FinishClaimLater(System.Threading.Tasks.Task<Netcode.ChibiNameReply> claim, string n)
+        {
+            Netcode.ChibiNameReply r;
+            try { r = await claim; }
+            catch (System.Exception) { return; }
+            if (this == null || Save.playerName != n) return;   // renamed again meanwhile
+            if (Netcode.ChibiNameRegistryRules.IsOwned(r.Status)) { PushClaimedName(n); return; }
+            if (r.Status == Netcode.ChibiNameStatus.ServiceUnavailable) return;
+            if (r.Status == Netcode.ChibiNameStatus.TooSoon) { ClaimAgainLater(n); return; }
+            if (r.Status == Netcode.ChibiNameStatus.Taken) return;   // shared names are allowed; nothing to tell
+            string err = Netcode.ChibiNameRegistryRules.DialogError(r.Status) ?? Loc.T("name.choose_different");
+            bool wasOpen = nameDialog;
+            if (!wasOpen) OpenNameDialog();
+            nameError = err;
+            if (!wasOpen) UiSound.Error();
+        }
+
+        /// <summary>
+        /// The server takes one new name per player per minute (it keeps its name list from filling up). The player is
+        /// never told: the name is already theirs on this device, and the claim is simply tried again a little later
+        /// (user 2026-12-03: change the name any time, freely). A newer name cancels the old retry.
+        /// </summary>
+        async void ClaimAgainLater(string n)
+        {
+            await Awaitable.WaitForSecondsAsync(RenameRetrySeconds);   // no timer threads on the web
+            if (this == null || Save.playerName != n || nameRegistry.IsVerified(n)) return;
+            System.Threading.Tasks.Task<Netcode.ChibiNameReply> claim;
+            try { claim = nameRegistry.ClaimAsync(n); }
+            catch (System.Exception) { return; }
+            FinishClaimLater(claim, n);
+        }
+
+        /// <summary>Wait before claiming again after the server's rename limit (its limit is 60 s).</summary>
+        const float RenameRetrySeconds = 65f;
 
         /// <summary>Save the chosen name (the old SAVE body) and push it to Unity.</summary>
         void CommitName(string n, bool verified)
@@ -294,10 +331,10 @@ namespace ChibiClash
             RecordNewPlayer();   // age given + identity name created: this player's row in the age record
             Save.Save();
             nameDialog = false;
-            // Unity's public name / the account name only change for a name claimed worldwide (unclaimed: pushed by
-            // PushClaimedName once the online name gate confirms it).
-            if (changed && verified) PushClaimedName(n);
-            Toast(verified ? Loc.T("name.you_are", n) : Loc.T("name.you_are_unchecked", n));
+            // Unity's public name (friends, rooms) follows at once, claimed or not (user 2026-12-03: the new name is this
+            // device's identity straight away; any name, even one another player uses).
+            if (changed) PushClaimedName(n);
+            Toast(Loc.T("name.you_are", n));
         }
 
         /// <summary>
@@ -355,11 +392,13 @@ namespace ChibiClash
             // SEC-003: the saved name changed while we waited: this answer is about the old name, check the new one.
             if (Netcode.ChibiSocialRules.CleanSavedName(Save.playerName) != n) return await QuietNameGateAsync();
             if (Netcode.ChibiNameRegistryRules.IsOwned(r.Status)) { PushClaimedName(n); return null; }
+            if (r.Status == Netcode.ChibiNameStatus.TooSoon) { ClaimAgainLater(n); return null; }
+            if (r.Status == Netcode.ChibiNameStatus.Taken) return null;   // shared names are allowed (user 2026-12-03)
             if (r.Status == Netcode.ChibiNameStatus.ServiceUnavailable)
                 return Netcode.ChibiNameRegistryRules.MaySkipClaim(Application.isEditor, Debug.isDebugBuild, n, r.Status)
                     ? null : Netcode.ChibiNameRegistryRules.UnavailableMessage;
             onlineNameRefused = true;
-            return Netcode.ChibiNameRegistryRules.DialogError(r.Status) ?? Netcode.ChibiNameRegistryRules.TakenMessage;
+            return Netcode.ChibiNameRegistryRules.DialogError(r.Status) ?? Loc.T("name.choose_different");
         }
 
         /// <summary>
