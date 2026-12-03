@@ -465,9 +465,8 @@ namespace ChibiClash
             var r = DialogRect(660f, 300f);
             Gui.Box(r, Gui.Gold);
             Gui.Display(new Rect(r.x, r.y + 14f, r.width, 44f), first ? Loc.T("name.welcome") : Loc.T("name.change_title"), first ? 30 : 36, Gui.Paper, TextAnchor.MiddleCenter);
-            Gui.Text(new Rect(r.x + 30f, r.y + 60f, r.width - 60f, 40f),
-                     Loc.T("name.rules"),
-                     13, Gui.Muted, TextAnchor.UpperCenter, false);
+            // No rules line under the title and no gamepad hint under the buttons (user 2026-12-03): wrong names get
+            // their reason in the red line under the field.
 
             bool enter = EnterPressed() || TakePadSubmit();
             var field = new Rect(r.x + 60f, r.y + 112f, r.width - 120f - 140f, 50f);
@@ -489,7 +488,6 @@ namespace ChibiClash
                 else if (!nameClaiming) ClaimAndSaveName(n);   // worldwide-unique claim, then save (or "already taken")
                 if (enter && Event.current.type == EventType.KeyDown) Event.current.Use();
             }
-            Gui.Text(new Rect(r.x, r.yMax - 30f, r.width, 22f), first ? Loc.T("name.pad_hint_first") : Loc.T("name.pad_hint"), 12, Gui.Muted);
             // No SIGN IN WITH GOOGLE row (user request 2026-11-23): the name stays on this device, tied to its
             // anonymous player id. ChibiAccount remains in the code but nothing in the UI opens it.
             if (!first && Gui.Button(new Rect(r.x + r.width * 0.5f + 10f, r.y + 210f, 200f, 54f), Loc.T("common.cancel"), Gui.Steel, 18, !nameClaiming))
