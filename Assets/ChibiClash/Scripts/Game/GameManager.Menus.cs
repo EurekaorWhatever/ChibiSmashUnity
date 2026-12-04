@@ -824,22 +824,22 @@ namespace ChibiClash
                 }
                 else if (!keysArmed) { resetKeysArmedUntil = Time.unscaledTime + ResetArmSeconds; UiSound.Confirm(); }
             }
-            float colW = (c.width - 60f) * 0.5f;
+            // One column: only player 1 has keys to set (no two-players-on-one-device mode, user 2026-12-04).
+            float colW = c.width - 40f;
+            const float keyW = 200f;
             // Every action in Bindings (Count grows with new buttons): rows shrink to fit the panel.
-            float rowH = Mathf.Min(29f, (c.height - 50f - 26f - 56f) / Bindings.Count);
-            for (int pn = 0; pn < 2; pn++)
+            const float helpH = 84f;   // the help text below the rows (4 lines in the longest languages)
+            float rowH = Mathf.Min(29f, (c.height - 50f - helpH - 8f) / Bindings.Count);
             {
-                float bx = c.x + 20f + pn * (colW + 20f), by = c.y + 50f;
+                const int pn = 0;
+                float bx = c.x + 20f, by = c.y + 50f;
                 var pc = Gui.PlayerColor(pn);
-                Gui.Skew(new Rect(bx, by + 2f, 4f, 18f), pc, 0.3f);
-                Gui.Text(new Rect(bx + 10f, by, colW, 22f), pn == 0 ? Loc.T("settings.player1") : Loc.T("settings.player2"), 15, pc, TextAnchor.MiddleLeft);
-                by += 26f;
                 for (int k = 0; k < Bindings.Count; k++)
                 {
                     var act = (BindAction)k;
                     bool mine = listening && listenPlayer == pn && listenAction == act;
-                    Gui.Text(new Rect(bx, by, colW - 106f, rowH - 3f), Loc.T(Bindings.Names[k]), 12, Gui.Paper, TextAnchor.MiddleLeft, false);
-                    var row = new Rect(bx + colW - 104f, by, 104f, rowH - 3f);
+                    Gui.Text(new Rect(bx, by, colW - keyW - 2f, rowH - 3f), Loc.T(Bindings.Names[k]), 13, Gui.Paper, TextAnchor.MiddleLeft, false);
+                    var row = new Rect(bx + colW - keyW, by, keyW, rowH - 3f);
                     if (mine && Event.current.type == EventType.Repaint) listenPointerOnRow = row.Contains(Event.current.mousePosition);
                     if (Gui.Button(row, mine ? Loc.T("settings.key_listening") : Bindings.Label(pn, act), mine ? Gui.Gold : pc, 11, true, mine) &&
                         !listening && !listenClickLatch && Time.unscaledTime - listenEndedAt > 0.4f)
@@ -850,7 +850,7 @@ namespace ChibiClash
                     by += rowH;
                 }
             }
-            Gui.Text(new Rect(c.x + 20f, c.yMax - 52f, c.width - 40f, 46f),
+            Gui.Text(new Rect(c.x + 20f, c.yMax - helpH - 4f, c.width - 40f, helpH),
                 Loc.T("settings.keys_help"),
                 11, Gui.Muted, TextAnchor.UpperLeft, false);
         }

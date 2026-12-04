@@ -793,7 +793,7 @@
   "training.use_block": "Kolları çapraz yap · Yakın Dövüş ve Büyü ultimate'i",
   "training.use_fireball": "Kolu yana uzat · Menzilli ve Mızrak ultimate'i",
   "training.use_superjump": "Eller yukarı · Ağır ultimate'i",
-  "settings.keys_help": "Bir atamaya tıkla, sonra bir tuşa bas ya da o kutuya bir fare tuşuyla tıkla (Esc / kumanda B / başka yere tıklama iptal eder; 5 sn süre). Oyunculardan biri onu zaten kullanıyorsa ikisi yer değiştirir.\nKamera pozları sadece ultimate içindir: gösterge doluyken dövüşçünün pozunu yarım saniye tut (kollar çapraz, bir kol yana uzanmış ya da iki el yukarıda; klavye pozları: 1/2/3 ve 8/9/0).",
+  "settings.keys_help": "Bir atamaya tıkla, sonra bir tuşa bas ya da o kutuya bir fare tuşuyla tıkla (Esc / kumanda B / başka yere tıklama iptal eder; 5 sn süre). Başka bir eylem onu zaten kullanıyorsa ikisi yer değiştirir.\nKamera pozları sadece ultimate içindir: gösterge doluyken dövüşçünün pozunu yarım saniye tut (kollar çapraz, bir kol yana uzanmış ya da iki el yukarıda; klavye pozları: 1/2/3 ve 8/9/0).",
   "coll.hint_skins": "KARAKTER KOLEKSİYONU  /  KOSTÜMLER",
   "coll.roster_button": "◀ KADRO",
   "coll.skins_button": "KOSTÜMLER · AFİŞ",

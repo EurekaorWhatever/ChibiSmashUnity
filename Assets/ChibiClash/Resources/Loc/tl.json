@@ -793,7 +793,7 @@
   "training.use_block": "I-cross ang braso · Ultimate ng Melee at Magic",
   "training.use_fireball": "Iunat ang braso · Ultimate ng Ranged at Polearm",
   "training.use_superjump": "Itaas ang kamay · Ultimate ng Heavy",
-  "settings.keys_help": "I-click ang isang binding, saka pindutin ang key o i-click ang box gamit ang mouse button (Esc / pad B / pag-click sa iba ay kakanselahin; 5 s na timeout). Kapag gamit na ito ng isang player, magpapalit ang dalawa.\nPara sa ultimate lang ang mga camera pose: kapag puno ang meter, i-hold ang pose ng fighter mo nang kalahating segundo (naka-cross na braso, isang brasong nakaunat sa gilid, o dalawang kamay na nakataas; keyboard pose: 1/2/3 at 8/9/0).",
+  "settings.keys_help": "I-click ang isang binding, saka pindutin ang key o i-click ang box gamit ang mouse button (Esc / pad B / pag-click sa iba ay kakanselahin; 5 s na timeout). Kapag gamit na ito ng ibang aksyon, magpapalit ang dalawa.\nPara sa ultimate lang ang mga camera pose: kapag puno ang meter, i-hold ang pose ng fighter mo nang kalahating segundo (naka-cross na braso, isang brasong nakaunat sa gilid, o dalawang kamay na nakataas; keyboard pose: 1/2/3 at 8/9/0).",
   "coll.hint_skins": "KOLEKSIYON NG KARAKTER  /  MGA SKIN",
   "coll.roster_button": "◀ ROSTER",
   "coll.skins_button": "MGA SKIN · BANNER",

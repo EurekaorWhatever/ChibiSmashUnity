@@ -793,7 +793,7 @@
   "training.use_block": "Bras croisés · Ultime Mêlée & Magie",
   "training.use_fireball": "Bras tendu · Ultime Distance & Lance",
   "training.use_superjump": "Mains en l'air · Ultime Lourd",
-  "settings.keys_help": "Clique sur une commande, puis appuie sur une touche ou clique sur cette case avec un bouton de la souris (Esc / B de la manette / un clic ailleurs annule ; délai 5 s). Si un joueur l'utilise déjà, les deux sont échangées.\nLes poses caméra servent uniquement à l'ultime : jauge pleine, tiens la pose de ton combattant une demi-seconde (bras croisés, un bras tendu sur le côté ou les deux mains en l'air ; poses clavier : 1/2/3 et 8/9/0).",
+  "settings.keys_help": "Clique sur une commande, puis appuie sur une touche ou clique sur cette case avec un bouton de la souris (Esc / B de la manette / un clic ailleurs annule ; délai 5 s). Si une autre action l'utilise déjà, les deux sont échangées.\nLes poses caméra servent uniquement à l'ultime : jauge pleine, tiens la pose de ton combattant une demi-seconde (bras croisés, un bras tendu sur le côté ou les deux mains en l'air ; poses clavier : 1/2/3 et 8/9/0).",
   "coll.hint_skins": "COLLECTION DE PERSONNAGES  /  SKINS",
   "coll.roster_button": "◀ PERSONNAGES",
   "coll.skins_button": "SKINS · BANNIÈRE",

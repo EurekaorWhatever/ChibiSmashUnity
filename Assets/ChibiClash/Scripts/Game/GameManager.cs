@@ -467,19 +467,12 @@ namespace ChibiClash
             listenEndedAt = Time.unscaledTime;
             if (f.MouseButton != null) listenClickLatch = true;
             if (step == RebindStep.Cancel) { UiSound.Back(); return; }
-            string who = Loc.T("keys.who", listenPlayer + 1, Loc.T(Bindings.Names[(int)listenAction]));
-            string oldKey = Bindings.Get(listenPlayer, listenAction);
-            string otherName = "";
-            for (int k = 0; k < Bindings.Count; k++)
-                if (Bindings.Get(1 - listenPlayer, (BindAction)k) == bound) { otherName = Loc.T(Bindings.Names[k]); break; }
-            switch (Bindings.Set(listenPlayer, listenAction, bound))
+            // Only player 1 has keys to set (no two-players-on-one-device mode, user 2026-12-04): never swap with player 2.
+            string who = Loc.T(Bindings.Names[(int)listenAction]);
+            switch (Bindings.Set(listenPlayer, listenAction, bound, swapOtherPlayer: false))
             {
                 case BindResult.Reserved:
                     Deny(Loc.T("keys.reserved", Bindings.BindingLabel(bound)));
-                    break;
-                case BindResult.SwappedOtherPlayer:
-                    Toast(Loc.T("keys.swapped", who + " = " + Bindings.BindingLabel(bound), Loc.T("keys.who", 2 - listenPlayer, otherName),
-                          Bindings.BindingLabel(oldKey)));
                     break;
                 default:
                     Toast(who + " = " + Bindings.BindingLabel(bound));

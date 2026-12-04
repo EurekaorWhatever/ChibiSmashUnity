@@ -793,7 +793,7 @@
   "training.use_block": "Cruze os braços · Supremo de Corpo a corpo e Magia",
   "training.use_fireball": "Braço estendido · Supremo de Distância e Haste",
   "training.use_superjump": "Mãos para cima · Supremo de Pesado",
-  "settings.keys_help": "Clique em um comando e depois aperte uma tecla ou clique nessa caixa com um botão do mouse (Esc / B do controle / um clique fora cancela; limite de 5 s). Se algum jogador já usa, os dois trocam.\nAs poses de câmera são só para o supremo: com a barra cheia, segure a pose do seu lutador por meio segundo (braços cruzados, um braço esticado para o lado ou as duas mãos para cima; poses no teclado: 1/2/3 e 8/9/0).",
+  "settings.keys_help": "Clique em um comando e depois aperte uma tecla ou clique nessa caixa com um botão do mouse (Esc / B do controle / um clique fora cancela; limite de 5 s). Se outra ação já usa, as duas trocam.\nAs poses de câmera são só para o supremo: com a barra cheia, segure a pose do seu lutador por meio segundo (braços cruzados, um braço esticado para o lado ou as duas mãos para cima; poses no teclado: 1/2/3 e 8/9/0).",
   "coll.hint_skins": "COLEÇÃO DE PERSONAGENS  /  SKINS",
   "coll.roster_button": "◀ ELENCO",
   "coll.skins_button": "SKINS · BANNER",

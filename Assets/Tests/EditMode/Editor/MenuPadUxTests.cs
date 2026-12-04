@@ -107,6 +107,21 @@ namespace ChibiClash.Tests
         }
 
         [Test]
+        public void Set_KeyUsedByOtherPlayerWithoutOtherPlayerSwap_LeavesPlayer2Unchanged()
+        {
+            // Arrange: the settings screen only sets player 1's keys now (user 2026-12-04)
+            string p2Left = Bindings.Get(1, BindAction.Left);
+
+            // Act
+            var r = Bindings.Set(0, BindAction.Left, p2Left, _store, swapOtherPlayer: false);
+
+            // Assert
+            Assert.AreEqual(BindResult.Bound, r);
+            Assert.AreEqual(p2Left, Bindings.Get(0, BindAction.Left));
+            Assert.AreEqual(p2Left, Bindings.Get(1, BindAction.Left), "player 2 keeps its key: no hidden swap");
+        }
+
+        [Test]
         public void Set_KeyUsedBySamePlayer_StillSwaps()
         {
             string jump = Bindings.Get(0, BindAction.Jump);

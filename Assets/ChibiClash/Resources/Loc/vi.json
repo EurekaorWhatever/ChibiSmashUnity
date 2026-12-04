@@ -793,7 +793,7 @@
   "training.use_block": "Khoanh tay · Tuyệt chiêu Cận chiến & Phép thuật",
   "training.use_fireball": "Duỗi tay · Tuyệt chiêu Tầm xa & Thương",
   "training.use_superjump": "Giơ hai tay · Tuyệt chiêu Hạng nặng",
-  "settings.keys_help": "Bấm vào một phím đã gán, rồi nhấn một phím hoặc bấm vào ô đó bằng nút chuột (Esc / nút B tay cầm / bấm chỗ khác để hủy; hết giờ sau 5 giây). Nếu người chơi nào đã dùng phím đó, hai phím sẽ đổi chỗ.\nTư thế camera chỉ dùng cho tuyệt chiêu: khi thanh đầy, giữ tư thế của đấu sĩ trong nửa giây (khoanh tay, duỗi một tay sang bên, hoặc giơ hai tay; tư thế bằng bàn phím: 1/2/3 và 8/9/0).",
+  "settings.keys_help": "Bấm vào một phím đã gán, rồi nhấn một phím hoặc bấm vào ô đó bằng nút chuột (Esc / nút B tay cầm / bấm chỗ khác để hủy; hết giờ sau 5 giây). Nếu thao tác khác đã dùng phím đó, hai phím sẽ đổi chỗ.\nTư thế camera chỉ dùng cho tuyệt chiêu: khi thanh đầy, giữ tư thế của đấu sĩ trong nửa giây (khoanh tay, duỗi một tay sang bên, hoặc giơ hai tay; tư thế bằng bàn phím: 1/2/3 và 8/9/0).",
   "coll.hint_skins": "BỘ SƯU TẬP NHÂN VẬT  /  TRANG PHỤC",
   "coll.roster_button": "◀ DANH SÁCH",
   "coll.skins_button": "TRANG PHỤC · BANNER",

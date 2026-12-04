@@ -182,12 +182,14 @@ namespace ChibiClash
         }
 
         /// <summary>
-        /// Bind a key or mouse button. If another action of either player already uses it, that action gets this
-        /// action's old key (the two swap; review 2026-11-16 item 17). Keys the game reads directly
-        /// (<see cref="IsReserved"/>) are refused and nothing changes. Saved to <paramref name="store"/> (PlayerPrefs when null).
+        /// Bind a key or mouse button. If another action already uses it, that action gets this action's old key (the two
+        /// swap; review 2026-11-16 item 17): the same player's actions, and the other player's too when
+        /// <paramref name="swapOtherPlayer"/> (the settings screen passes false: only player 1 has keys to set now, user
+        /// 2026-12-04). Keys the game reads directly (<see cref="IsReserved"/>) are refused and nothing changes. Saved to
+        /// <paramref name="store"/> (PlayerPrefs when null).
         /// </summary>
         /// <example><code>if (Bindings.Set(0, BindAction.Dash, "K") == BindResult.Reserved) Toast("That key is taken by a pose.");</code></example>
-        public static BindResult Set(int player, BindAction a, string binding, ISaveStore store = null)
+        public static BindResult Set(int player, BindAction a, string binding, ISaveStore store = null, bool swapOtherPlayer = true)
         {
             if (Data == null) return BindResult.NoProfile;
             if (IsReserved(binding)) return BindResult.Reserved;
@@ -197,7 +199,7 @@ namespace ChibiClash
             // Only the first holder swaps (same player first): a profile that already had the key twice must not end
             // with the old key twice as well.
             if (binding != "None")
-                for (int n = 0; n < 2 && result == BindResult.Bound; n++)
+                for (int n = 0; n < (swapOtherPlayer ? 2 : 1) && result == BindResult.Bound; n++)
                 {
                     int p = n == 0 ? player : 1 - player;
                     for (int k = 0; k < Count; k++)

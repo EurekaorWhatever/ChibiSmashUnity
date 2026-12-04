@@ -793,7 +793,7 @@
   "training.use_block": "Braccia incrociate · Ultimate Mischia e Magia",
   "training.use_fireball": "Braccio teso · Ultimate Distanza e Asta",
   "training.use_superjump": "Mani in alto · Ultimate Pesante",
-  "settings.keys_help": "Clicca un comando, poi premi un tasto o clicca quella casella con un tasto del mouse (Esc / B del pad / un clic altrove annulla; timeout 5 s). Se un giocatore lo usa già, i due si scambiano.\nLe pose con la camera servono solo per la ultimate: con la barra piena, tieni la posa del tuo lottatore per mezzo secondo (braccia incrociate, un braccio teso di lato o entrambe le mani in alto; pose da tastiera: 1/2/3 e 8/9/0).",
+  "settings.keys_help": "Clicca un comando, poi premi un tasto o clicca quella casella con un tasto del mouse (Esc / B del pad / un clic altrove annulla; timeout 5 s). Se un'altra azione lo usa già, i due si scambiano.\nLe pose con la camera servono solo per la ultimate: con la barra piena, tieni la posa del tuo lottatore per mezzo secondo (braccia incrociate, un braccio teso di lato o entrambe le mani in alto; pose da tastiera: 1/2/3 e 8/9/0).",
   "coll.hint_skins": "COLLEZIONE PERSONAGGI  /  SKIN",
   "coll.roster_button": "◀ ROSTER",
   "coll.skins_button": "SKIN · BANNER",

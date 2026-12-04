@@ -793,7 +793,7 @@
   "training.use_block": "Cruza los brazos · Definitiva de Cuerpo a cuerpo y Magia",
   "training.use_fireball": "Brazo extendido · Definitiva de Distancia y Asta",
   "training.use_superjump": "Manos arriba · Definitiva de Pesado",
-  "settings.keys_help": "Haz clic en un control y luego pulsa una tecla o haz clic en esa casilla con un botón del ratón (Esc / B del mando / un clic fuera cancela; límite de 5 s). Si algún jugador ya la usa, se intercambian.\nLas poses de cámara son solo para la definitiva: con el medidor lleno, mantén la pose de tu luchador medio segundo (brazos cruzados, un brazo extendido hacia el lado o ambas manos arriba; poses con teclado: 1/2/3 y 8/9/0).",
+  "settings.keys_help": "Haz clic en un control y luego pulsa una tecla o haz clic en esa casilla con un botón del ratón (Esc / B del mando / un clic fuera cancela; límite de 5 s). Si otra acción ya la usa, se intercambian.\nLas poses de cámara son solo para la definitiva: con el medidor lleno, mantén la pose de tu luchador medio segundo (brazos cruzados, un brazo extendido hacia el lado o ambas manos arriba; poses con teclado: 1/2/3 y 8/9/0).",
   "coll.hint_skins": "COLECCIÓN DE PERSONAJES  /  ASPECTOS",
   "coll.roster_button": "◀ PLANTILLA",
   "coll.skins_button": "ASPECTOS · BANNER",

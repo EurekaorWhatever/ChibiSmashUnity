@@ -793,7 +793,7 @@
   "training.use_block": "Silang tangan · Ultimate Jarak Dekat & Magis",
   "training.use_fireball": "Hulur tangan · Ultimate Jarak Jauh & Lembing",
   "training.use_superjump": "Angkat tangan · Ultimate Berat",
-  "settings.keys_help": "Klik satu kawalan, kemudian tekan kekunci atau klik kotak itu dengan butang tetikus (Esc / B pad / klik di tempat lain membatalkan; had 5 s). Jika mana-mana pemain sudah menggunakannya, kedua-duanya ditukar.\nPose kamera hanya untuk ultimate: apabila meter penuh, tahan pose pejuang anda selama setengah saat (silang tangan, hulur sebelah tangan ke sisi, atau angkat kedua-dua tangan; pose papan kekunci: 1/2/3 dan 8/9/0).",
+  "settings.keys_help": "Klik satu kawalan, kemudian tekan kekunci atau klik kotak itu dengan butang tetikus (Esc / B pad / klik di tempat lain membatalkan; had 5 s). Jika tindakan lain sudah menggunakannya, kedua-duanya ditukar.\nPose kamera hanya untuk ultimate: apabila meter penuh, tahan pose pejuang anda selama setengah saat (silang tangan, hulur sebelah tangan ke sisi, atau angkat kedua-dua tangan; pose papan kekunci: 1/2/3 dan 8/9/0).",
   "coll.hint_skins": "KOLEKSI WATAK  /  SKIN",
   "coll.roster_button": "◀ SENARAI PEJUANG",
   "coll.skins_button": "SKIN · BANNER",

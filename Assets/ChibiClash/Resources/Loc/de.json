@@ -793,7 +793,7 @@
   "training.use_block": "Arme kreuzen · Ultimate für Nahkampf & Magie",
   "training.use_fireball": "Arm ausstrecken · Ultimate für Fernkampf & Stangenwaffe",
   "training.use_superjump": "Hände hoch · Ultimate für Schwergewichte",
-  "settings.keys_help": "Klicke auf eine Belegung, dann drück eine Taste oder klicke mit einer Maustaste auf das Feld (Esc / Pad B / ein Klick daneben bricht ab; 5 s Zeitlimit). Nutzt ein Spieler sie schon, werden beide getauscht.\nKamera-Posen sind nur fürs Ultimate: Halte bei voller Leiste die Pose deines Kämpfers eine halbe Sekunde (Arme kreuzen, einen Arm zur Seite strecken oder beide Hände hoch; Tastatur-Posen: 1/2/3 und 8/9/0).",
+  "settings.keys_help": "Klicke auf eine Belegung, dann drück eine Taste oder klicke mit einer Maustaste auf das Feld (Esc / Pad B / ein Klick daneben bricht ab; 5 s Zeitlimit). Nutzt eine andere Aktion sie schon, werden beide getauscht.\nKamera-Posen sind nur fürs Ultimate: Halte bei voller Leiste die Pose deines Kämpfers eine halbe Sekunde (Arme kreuzen, einen Arm zur Seite strecken oder beide Hände hoch; Tastatur-Posen: 1/2/3 und 8/9/0).",
   "coll.hint_skins": "CHARAKTERSAMMLUNG  /  SKINS",
   "coll.roster_button": "◀ KADER",
   "coll.skins_button": "SKINS · BANNER",

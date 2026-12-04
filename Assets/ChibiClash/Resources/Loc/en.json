@@ -135,7 +135,7 @@
   "settings.match_time_value": "{0} seconds  <size=12><color=#9AA6BC>(fixed for every match)</color></size>",
   "settings.change_name_as": "CHANGE NAME  ·  {0}",
   "settings.change_name": "CHANGE NAME",
-  "settings.keys_help": "Click a binding, then press a key or click that box with a mouse button (Esc / pad B / a click elsewhere cancels; 5 s timeout). If either player already uses it, the two swap.\nCamera poses are for the ultimate only: with a full meter, hold your fighter's pose for half a second (cross arms, arm out to the side, or both hands up; keyboard poses: 1/2/3 and 8/9/0).",
+  "settings.keys_help": "Click a binding, then press a key or click that box with a mouse button (Esc / pad B / a click elsewhere cancels; 5 s timeout). If another action already uses it, the two swap.\nCamera poses are for the ultimate only: with a full meter, hold your fighter's pose for half a second (cross arms, arm out to the side, or both hands up; keyboard poses: 1/2/3 and 8/9/0).",
   "rarity.common": "COMMON",
   "rarity.rare": "RARE",
   "rarity.epic": "EPIC",
