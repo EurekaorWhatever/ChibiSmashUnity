@@ -212,6 +212,7 @@ namespace ChibiClash
             PerfStats.PingMs = page == Page.Match && match != null ? match.PingMs : -1;
             UpdateWipe();
             UpdatePendingOnline();
+            UpdateOnlineContentWaits();
             ApplyDeferredNameReject();
             // One "join" (launch count) per run, once the friends layer has signed in (never races the account restore).
             if (social != null && social.Ready && PlayerIdentity.OnlineAllowed(Save.ageBand)) nameRegistry.JoinOncePerLaunch();
@@ -548,6 +549,9 @@ namespace ChibiClash
             order.AddRange(ContentPacks.AllFontPacks());   // the other languages fonts (tiny; a language picked later is Ensured at once)
             order.Add(ContentPacks.PosePack);   // last: only the camera needs it, but the 'all packs ready' log waits for every pack
             ContentPacks.Prefetch(order);
+            // Everything an online match needs downloads first (a foreground op goes before the background list), so by
+            // the time a player opens Vs Online it is usually here already (user 2026-12-04: no download before online).
+            if (PlayerIdentity.OnlineAllowed(Save.ageBand)) NeedOnlineContent();
         }
 
         /// <summary>True when every pack an online match needs is loaded (always in the editor).</summary>
@@ -559,9 +563,6 @@ namespace ChibiClash
             if (OnlineContentReady) return;
             if (onlineContent == null || (onlineContent.IsDone && onlineContent.Failed)) onlineContent = ContentPacks.Ensure(OnlineContentPacks);
         }
-
-        /// <summary>"Downloading fighters NN%" for the online buttons.</summary>
-        string OnlineContentLabel => Loc.T("content.downloading_fighters", Mathf.Clamp(Mathf.FloorToInt(ContentPacks.ProgressOf(OnlineContentPacks) * 100f), 0, 99));
 
         void OpenExitPrompt()
         {

@@ -429,15 +429,13 @@ namespace ChibiClash
             float cw = (a.width - qw - 30f - 44f) / 3f;
             float ch = Mathf.Min(a.height - 16f, 430f);
 
-            bool contentOk = OnlineContentReady;
-            if (!contentOk) NeedOnlineContent();   // the fighters and stages must be here before a lockstep start
-            bool soloLocked = !net || !contentOk;
+            NeedOnlineContent();   // finishes behind the search screen; QUICK MATCH never shows a download
+            bool soloLocked = !net;
             if (ModeCard(0, new Rect(a.x, a.y + 8f, cw, ch), Loc.T("online.solo_card"), !net ? Loc.T("play.no_internet_tag") : Loc.T("play.solo_1v1_tag"),
                          Loc.T("online.solo_desc"),
-                         Gui.Gold, !net ? Loc.T("play.locked") : !contentOk ? OnlineContentLabel : Loc.T("online.quick_match"), soloLocked))
+                         Gui.Gold, !net ? Loc.T("play.locked") : Loc.T("online.quick_match"), soloLocked))
             {
                 if (!net) Deny(NoInternetMsg);
-                else if (!contentOk) Deny(OnlineContentLabel);
                 else StartQuickMatch();
             }
             if (ModeCard(1, new Rect(a.x + cw + 22f, a.y + 8f, cw, ch), Loc.T("play.team_card"), Loc.T("play.team_tag"),

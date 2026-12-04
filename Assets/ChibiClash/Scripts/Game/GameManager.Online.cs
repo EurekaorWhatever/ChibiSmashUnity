@@ -905,11 +905,10 @@ namespace ChibiClash
             string err = joinError.Length > 0 ? joinError : roomsSvc.StatusIsError ? roomsSvc.Status : "";
             Gui.Text(new Rect(r.x + 30f, r.y + 160f, r.width - 60f, 44f), err, 14, Gui.Red, TextAnchor.UpperCenter, false);
 
-            bool joinContentOk = OnlineContentReady;
-            if (!joinContentOk) NeedOnlineContent();
-            bool canJoin = !roomsSvc.Working && joinContentOk;
+            NeedOnlineContent();   // keeps downloading behind the room; only OK waits for it
+            bool canJoin = !roomsSvc.Working;
             Gui.PreferNext();
-            if ((Gui.Button(new Rect(r.x + r.width * 0.5f - 230f, r.y + 222f, 220f, 56f), !joinContentOk ? OnlineContentLabel : canJoin ? Loc.T("join.join") : Loc.T("common.one_moment"), Gui.P2, !joinContentOk ? 14 : 20, canJoin) || enter) && canJoin)
+            if ((Gui.Button(new Rect(r.x + r.width * 0.5f - 230f, r.y + 222f, 220f, 56f), canJoin ? Loc.T("join.join") : Loc.T("common.one_moment"), Gui.P2, 20, canJoin) || enter) && canJoin)
             {
                 string code = Netcode.ChibiSocialRules.NormalizeCode(joinCode);
                 if (code == null) { joinError = Loc.T("join.bad_code"); UiSound.Error(); }
@@ -943,7 +942,6 @@ namespace ChibiClash
         {
             if (!PlayerIdentity.OnlineAllowed(Save.ageBand)) { Deny(OnlineLockedMsg); return; }
             if (!InternetUp) { Deny(NoInternetMsg); return; }
-            if (!OnlineContentReady) { NeedOnlineContent(); Deny(OnlineContentLabel); return; }   // never start a lockstep match with art still downloading
             if (roomsSvc.Launching || roomsSvc.OwnsLink) { Deny(Loc.T("rooms.fight_starting")); return; }
             if (roomsSvc.Current != null) roomsSvc.ExitToList();   // not "in" a room during a quick match (the room stays ours)
             pending.cpu[0] = pending.cpu[1] = false;
@@ -954,7 +952,43 @@ namespace ChibiClash
             if (!busy)
             {
                 quickMatchSince = Time.unscaledTime;
-                rooms.QuickMatch();
+                // The search screen opens at once (user 2026-12-04: no download step before online play). A lockstep
+                // match must never start with art still downloading, so while the last fighters or stages finish (they
+                // download first, from the moment the menu opens) the screen already says SEARCHING and the queue is
+                // joined the moment they are here (UpdateOnlineContentWaits).
+                if (OnlineContentReady) rooms.QuickMatch();
+                else { NeedOnlineContent(); quickMatchAwaitingContent = true; }
+            }
+        }
+
+        /// <summary>QUICK MATCH was pressed while the online art was still downloading: join the queue once it is here.</summary>
+        bool quickMatchAwaitingContent;
+        /// <summary>OK was pressed in a room while the online art was still downloading: say ready once it is here.</summary>
+        bool roomReadyAwaitingContent;
+
+        /// <summary>Every frame: finish a QUICK MATCH or room OK that waited for the online art (never shown as a download).</summary>
+        void UpdateOnlineContentWaits()
+        {
+            if (quickMatchAwaitingContent)
+            {
+                if (page != Page.QuickMatch || !InternetUp) quickMatchAwaitingContent = false;
+                else if (OnlineContentReady)
+                {
+                    quickMatchAwaitingContent = false;
+                    if (rooms.State == Netcode.ChibiRoomState.Idle || rooms.State == Netcode.ChibiRoomState.Failed) rooms.QuickMatch();
+                }
+                else NeedOnlineContent();   // restarts a failed download (weak Wi-Fi)
+            }
+            if (roomReadyAwaitingContent)
+            {
+                if (page != Page.Room || roomsSvc.Current == null) roomReadyAwaitingContent = false;
+                else if (OnlineContentReady)
+                {
+                    roomReadyAwaitingContent = false;
+                    if (!roomsSvc.Working) roomsSvc.SetReady(true);
+                    else roomReadyAwaitingContent = true;   // try again next frame
+                }
+                else NeedOnlineContent();
             }
         }
 
@@ -963,6 +997,7 @@ namespace ChibiClash
         {
             if (roomsSvc.OwnsLink || roomsSvc.Launching) return;
             if (pendingOnline != null) { Destroy(pendingOnline.gameObject); pendingOnline = null; pendingOnlineInput = null; }
+            quickMatchAwaitingContent = false;
             rooms.Cancel();
             onlineNote = "";
         }
@@ -980,7 +1015,7 @@ namespace ChibiClash
             var st = rooms.State;
             bool connecting = pendingOnline != null || st == Netcode.ChibiRoomState.Connecting || st == Netcode.ChibiRoomState.Connected;
             bool failed = !connecting && (st == Netcode.ChibiRoomState.Failed || onlineNote.Length > 0);
-            bool searching = !connecting && st != Netcode.ChibiRoomState.Idle && st != Netcode.ChibiRoomState.Failed;
+            bool searching = !connecting && (quickMatchAwaitingContent || st != Netcode.ChibiRoomState.Idle && st != Netcode.ChibiRoomState.Failed);
             bool net = InternetUp;
             var a = BeginPage("01", Loc.T("online.quick_match"), Loc.T("quick.kicker"));
             float ph = a.height - 62f;
@@ -1166,11 +1201,14 @@ namespace ChibiClash
             // OK / CHANGE, then START FIGHT (only when both are ready; either player may press it).
             if (!ready)
             {
-                bool contentOk = OnlineContentReady;
-                if (!contentOk) NeedOnlineContent();
-                bool canOk = !roomsSvc.Working && !launching && roomsSvc.Synced && contentOk;
+                bool canOk = !roomsSvc.Working && !launching && roomsSvc.Synced && !roomReadyAwaitingContent;
                 Gui.PreferNext();
-                if (Gui.Button(new Rect(x, y, w * 0.4f, 54f), !contentOk ? OnlineContentLabel : roomsSvc.Synced ? Loc.T("common.ok") : Loc.T("room.loading"), Gui.Green, !contentOk ? 15 : 22, canOk) && canOk) roomsSvc.SetReady(true);
+                string okLabel = roomReadyAwaitingContent ? Loc.T("common.one_moment") : roomsSvc.Synced ? Loc.T("common.ok") : Loc.T("room.loading");
+                if (Gui.Button(new Rect(x, y, w * 0.4f, 54f), okLabel, Gui.Green, 22, canOk) && canOk)
+                {
+                    if (OnlineContentReady) roomsSvc.SetReady(true);
+                    else { NeedOnlineContent(); roomReadyAwaitingContent = true; }   // ready the moment the art is here
+                }
             }
             else if (Gui.Button(new Rect(x, y, w * 0.4f, 54f), Loc.T("room.change"), Gui.Steel, 18, !roomsSvc.Working && !launching)) roomsSvc.SetReady(false);
             AutoStartWhenFull(cur, host, ready, launching);

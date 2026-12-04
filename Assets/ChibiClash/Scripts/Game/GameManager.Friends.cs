@@ -356,15 +356,14 @@ namespace ChibiClash
             Gui.Text(new Rect(r.x + 16f, r.y + 40f, r.width - 32f, 40f), Loc.T("invite.body", from, room, left), 14, Gui.Paper, TextAnchor.MiddleLeft);
             // SEC-005: names are self-reported and not unique.
             Gui.Text(new Rect(r.x + 16f, r.y + 80f, r.width - 32f, 16f), Loc.T("invite.warning"), 10, Gui.Muted, TextAnchor.MiddleLeft, false, false);
-            bool contentOk = OnlineContentReady;
-            if (!contentOk) NeedOnlineContent();
-            bool can = !roomsSvc.Working && !roomsSvc.Launching && pendingOnline == null && contentOk;
+            NeedOnlineContent();   // joining the room needs no art; its OK waits for it quietly
+            bool can = !roomsSvc.Working && !roomsSvc.Launching && pendingOnline == null;
             // In a running fight the mouse buttons attack: the first ACCEPT only pauses it and asks again (SEC-001).
             bool fighting = page == Page.Match && match != null && !match.Finished;
             bool asked = fighting && acceptArmedAt > 0f && match.Paused;
             bool armed = NoticeArmed && Time.unscaledTime - acceptArmedAt >= NoticeArmSeconds;
             float bw = (r.width - 48f) * 0.5f;
-            string label = !contentOk ? OnlineContentLabel : !can ? Loc.T("common.one_moment") : asked ? Loc.T("settings.sure") : Loc.T("invite.accept");
+            string label = !can ? Loc.T("common.one_moment") : asked ? Loc.T("settings.sure") : Loc.T("invite.accept");
             // No PreferNext: the box can appear over any page, and a player pressing A there must not accept by accident.
             if (Gui.Button(new Rect(r.x + 16f, r.yMax - 52f, bw, 40f), label, Gui.Green, 15, can && armed) && can && armed)
             {
