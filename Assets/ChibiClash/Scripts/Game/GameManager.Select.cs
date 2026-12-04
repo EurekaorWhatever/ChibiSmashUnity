@@ -76,7 +76,7 @@ namespace ChibiClash
             string a = CharacterRoster.Of(pending.cls[0]).Id, b = CharacterRoster.Of(pending.cls[1]).Id;
             if (a != warmA || b != warmB)
             {
-                ChibiMatch.ReleaseUnusedSheets(pending.cls[0], pending.cls[1]);
+                ChibiMatch.ReleaseUnusedSheets(pending.cls, MatchPlayers());   // keeps fighters 3-4 of a group match too
                 warmA = a; warmB = b;
             }
             if (!SpriteAnimLibrary.PreloadStep(a, SelectWarmBudget)) return;

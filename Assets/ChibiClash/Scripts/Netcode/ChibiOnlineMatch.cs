@@ -547,7 +547,7 @@ namespace ChibiClash.Netcode
     /// polling, and the <see cref="IChibiSimFeed"/> the existing ChibiSimView draws from. Destroying it forfeits a
     /// running match (so closing the game counts as leaving) and disposes the transport.
     /// </summary>
-    public sealed class ChibiOnlineMatchRunner : MonoBehaviour, IChibiSimFeed
+    public sealed class ChibiOnlineMatchRunner : MonoBehaviour, IChibiSimFeed, IChibiRollbackFeed
     {
         readonly ChibiTickClock _clock = new ChibiTickClock();
         IChibiInputSource _input;
@@ -561,6 +561,8 @@ namespace ChibiClash.Netcode
         public ChibiSimState State => Match?.Session?.State;
         /// <inheritdoc/>
         public float RenderAlpha => _clock.RenderAlpha;
+        /// <inheritdoc/>
+        public int RollbackCount => Match?.Session?.RollbackCount ?? 0;
         /// <inheritdoc/>
         public event Action<int, ChibiInputPacket, ChibiInputPacket> OnFrame;
 

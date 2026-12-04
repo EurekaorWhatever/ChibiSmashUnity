@@ -108,6 +108,38 @@ namespace ChibiClash.Tests
         }
 
         [Test]
+        public void ReleaseAllExcept_ListOfThree_KeepsAllThreeOfAGroupMatch()
+        {
+            // Arrange
+            SpriteAnimLibrary.Preload(FakeA, warmGpu: false);
+            SpriteAnimLibrary.Preload(FakeB, warmGpu: false);
+            SpriteAnimLibrary.Preload(FakeC, warmGpu: false);
+
+            // Act: a 3-player match keeps every fighter, not only the first two
+            SpriteAnimLibrary.ReleaseAllExcept(new List<string> { FakeA, FakeB.ToLowerInvariant(), FakeC });
+
+            // Assert
+            Assert.IsTrue(SpriteAnimLibrary.IsLoaded(FakeA));
+            Assert.IsTrue(SpriteAnimLibrary.IsLoaded(FakeB));
+            Assert.IsTrue(SpriteAnimLibrary.IsLoaded(FakeC));
+        }
+
+        [Test]
+        public void MatchAssetLoader_FourFighters_LoadsEachDistinctCharacterOnce()
+        {
+            // Arrange: four seats, two of them the same character, one empty id
+            var load = new MatchAssetLoader(new[] { FakeA, FakeB, FakeA.ToLowerInvariant(), FakeC, "" }, warmFx: false);
+
+            // Act
+            load.Finish();
+
+            // Assert
+            CollectionAssert.AreEqual(new[] { FakeA, FakeB, FakeC }, load.CharacterIds);
+            Assert.IsTrue(load.Done);
+            Assert.IsTrue(SpriteAnimLibrary.IsLoaded(FakeC), "the third fighter is loaded before the fight, not on a fight frame");
+        }
+
+        [Test]
         public void Preload_EmptyId_ReturnsZeroAndLoadsNothing()
         {
             // Arrange

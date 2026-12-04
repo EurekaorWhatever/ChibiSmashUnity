@@ -151,6 +151,23 @@ namespace ChibiClash
         public static int ReleaseUnusedSheets(FighterClass c0, FighterClass c1) =>
             SpriteAnimLibrary.ReleaseAllExcept(CharacterRoster.Of(c0).Id, CharacterRoster.Of(c1).Id);
 
+        /// <summary>Like <see cref="ReleaseUnusedSheets(FighterClass, FighterClass)"/> for a 2-4 fighter match: keeps
+        /// <paramref name="classes"/>[0..<paramref name="count"/>).</summary>
+        public static int ReleaseUnusedSheets(IList<FighterClass> classes, int count) =>
+            SpriteAnimLibrary.ReleaseAllExcept(MatchAssetLoader.Ids(classes, count));
+
+        /// <summary>Keeps every fighter of an online match's agreed config.</summary>
+        public static int ReleaseUnusedSheets(Netcode.ChibiMatchConfig cfg) =>
+            SpriteAnimLibrary.ReleaseAllExcept(ConfigIds(cfg));
+
+        /// <summary>Character ids of all fighters in <paramref name="cfg"/>.</summary>
+        public static List<string> ConfigIds(Netcode.ChibiMatchConfig cfg)
+        {
+            var ids = new List<string>(4);
+            for (int i = 0; i < cfg.Players; i++) ids.Add(CharacterRoster.Of(cfg.ClassOf(i)).Id);
+            return ids;
+        }
+
         void ResolveCosmetics(SaveData save)
         {
             int n = Mathf.Clamp(Config.players, 2, ChibiSimState.MaxFighters);

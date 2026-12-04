@@ -157,13 +157,24 @@ the game itself gets slower when more people play.
 - 🖼️ **Instant loading page:** the web page shows the Chibi Clash loading screen at once, before the game finishes
   downloading.
 - 📝 **HTML first screens:** age and language are asked on simple web screens while the game downloads.
-- 📦 **Content packs on demand:** fighters' and stages' art download in the background after the menu opens.
+- 📦 **Content packs on demand:** fighters' and stages' art download in the background, starting while the game engine
+  is still starting up (2026-12-04). The first fight's art (sounds, the first stage, the fighters) comes first.
+- 🚦 **At most 3 downloads at once** (2026-12-04), and the newest request goes first, so the fighters a player just
+  picked arrive before anything else instead of sharing weak Wi-Fi with every other pack.
 - 🤝 **Online waits for all packs.** Quick match, rooms and invites start only when every fighter and stage is
-  downloaded, so every device has exactly the same files before a match.
+  downloaded, so every device has exactly the same files before a match. The search screen opens at once and the
+  wait happens behind it.
+
+## 🧈 Smooth group matches (2026-12-04)
+
+- 👥 **All 3-4 fighters load before the fight.** Before, only 2 fighters' art loaded early, so in a 3-4 player match the
+  others loaded in the middle of the fight. That froze the game for a moment and made rollback catch up (lag).
+- ⏪ **Rollback corrections glide.** When a late input moves a fighter, the fighter slides to the right place over
+  about 0.1 s instead of jumping. Only the drawing changes: the game result is the same on every computer.
 
 ## ✅ Testing
 
-🧪 Automatic tests check the game and network code: **2,152 passing** at the last full run (2026-12-02). GitHub runs
+🧪 Automatic tests check the game and network code: **2,163 passing** at the last full run (2026-12-04). GitHub runs
 them on every push too.
 
 - 🔐 known-result tests

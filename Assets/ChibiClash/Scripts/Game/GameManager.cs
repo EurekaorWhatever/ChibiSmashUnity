@@ -544,14 +544,17 @@ namespace ChibiClash
             var last = Save.lastFighter >= 0 && Save.lastFighter < CharacterRoster.All.Length ? CharacterRoster.All[Save.lastFighter].Id : null;
             if (last != null) order.Add(ContentPacks.AnimPack(last));
             order.Add(ContentPacks.SfxPack);
+            order.Add(ContentPacks.StagePackOfSim(StageBuilder.DefaultStage));   // every mode's first fight uses it
             foreach (var c in CharacterRoster.All) order.Add(ContentPacks.AnimPack(c.Id));
             order.AddRange(ContentPacks.AllStagePacks());
             order.AddRange(ContentPacks.AllFontPacks());   // the other languages fonts (tiny; a language picked later is Ensured at once)
             order.Add(ContentPacks.PosePack);   // last: only the camera needs it, but the 'all packs ready' log waits for every pack
+            // One pack at a time, in this order: the first fight's art is ready first, and everything an online match
+            // needs (fighters, stages, sounds) comes before the fonts and the pose model. Not a foreground Ensure of all
+            // online packs here (61e8eaf did that): it started ~75 MB at once, so a first VS AI / local fight waited for
+            // nearly all of it (user 2026-12-04: first visit on any computer had to "download the mode"). The online
+            // pages still Ensure what is left when they open.
             ContentPacks.Prefetch(order);
-            // Everything an online match needs downloads first (a foreground op goes before the background list), so by
-            // the time a player opens Vs Online it is usually here already (user 2026-12-04: no download before online).
-            if (PlayerIdentity.OnlineAllowed(Save.ageBand)) NeedOnlineContent();
         }
 
         /// <summary>True when every pack an online match needs is loaded (always in the editor).</summary>
@@ -670,7 +673,7 @@ namespace ChibiClash
             // Old match first, then its unused sheets, then the new pair: never more than two characters resident.
             // After PrepareMatch (the wipe path) all three are already done and Create's preload is a no-op.
             TearDownMatch();
-            ChibiMatch.ReleaseUnusedSheets(pending.cls[0], pending.cls[1]);
+            ChibiMatch.ReleaseUnusedSheets(pending.cls, MatchPlayers());
             matchLoad = null;
             float build0 = Time.realtimeSinceStartup;
             match = ChibiMatch.Create(this, pending);
@@ -689,6 +692,9 @@ namespace ChibiClash
             exitPrompt = false;
             Gui.ResetFocus();
         }
+
+        /// <summary>Fighters in the next offline match (2-4).</summary>
+        int MatchPlayers() => Mathf.Clamp(pending.players, 2, Netcode.ChibiSimState.MaxFighters);
 
         string VersusCaption() => Loc.T("match.versus", Hud.CharNameUpper(pending.cls[0]), Hud.CharNameUpper(pending.cls[1]));
 
@@ -712,7 +718,7 @@ namespace ChibiClash
             if (matchLoad == null && matchContent == null)
             {
                 TearDownMatch();
-                ChibiMatch.ReleaseUnusedSheets(pending.cls[0], pending.cls[1]);
+                ChibiMatch.ReleaseUnusedSheets(pending.cls, MatchPlayers());
                 // The art is downloaded on demand (web): wait for both fighters, the stage and the sounds first.
                 List<string> extra = null;
                 for (int i = 2; i < Mathf.Clamp(pending.players, 2, 4); i++)
@@ -733,7 +739,7 @@ namespace ChibiClash
                     UiSound.Error();
                     return true;
                 }
-                matchLoad = new MatchAssetLoader(pending.cls[0], pending.cls[1]);
+                matchLoad = MatchAssetLoader.ForClasses(pending.cls, MatchPlayers());   // all 2-4 fighters behind the VS screen
                 vsDownload = Time.realtimeSinceStartup;
                 return false;
             }

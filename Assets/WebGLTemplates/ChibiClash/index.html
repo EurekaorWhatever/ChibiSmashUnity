@@ -235,9 +235,57 @@
           ccMark("downloaded", "all build files downloaded");
           ccStatus.textContent = T.starting;
           ccFill.classList.add("cc-busy");
+          ccWarmPacks();
         }
         ccOnboard.progress = p;
         ccOnboardingCall("progress", p);
+      }
+
+      // ---- First visit: the fight art (content packs) starts downloading while the engine starts up (several seconds,
+      // longer on slower computers), not only once the game runs. Each pack is saved in the offline helper's cache under
+      // the exact URL the game asks for (Content/WebGL/<pack>?h=<hash>), so the game then reads it from there with no
+      // download. Packs already saved are skipped. Stops when the game runs: from then on the game fetches the rest
+      // itself, one pack at a time in the same order, so nothing downloads twice (the unfinished pack is dropped).
+      // The &r= query passes the helper by (sw.js), so only this code saves the copy, and abort really stops it.
+      var ccWarm = null;
+      var CC_WARM_FIRST = ["sfx", "stage_mountain", "anim_kaia", "anim_bruna", "anim_ren", "anim_lyra", "anim_taro"];
+      function ccWarmPacks() {
+        if (ccWarm || !window.caches || !window.fetch || !window.AbortController || !("serviceWorker" in navigator)) return;
+        if (navigator.connection && navigator.connection.saveData) return;
+        ccWarm = new AbortController();
+        var signal = ccWarm.signal;
+        var base = new URL("Content/WebGL/", document.baseURI).href;
+        fetch(base + "index.txt?r=" + Date.now(), { cache: "no-store", signal: signal }).then(function (r) {
+          return r.ok ? r.text() : "";
+        }).then(function (text) {
+          var hash = {}, order = [];
+          text.split(/\r?\n/).forEach(function (line) {
+            var p = line.trim().split(/\s+/);
+            if (p[0] === "pack" && p.length >= 3 && /^[0-9a-f]+$/i.test(p[2])) hash[p[1]] = p[2];
+          });
+          CC_WARM_FIRST.forEach(function (n) { if (hash[n]) order.push(n); });
+          Object.keys(hash).forEach(function (n) {
+            if (order.indexOf(n) < 0 && /^(anim|stage)_/.test(n)) order.push(n);   // fonts and the pose model: the game asks when needed
+          });
+          return caches.open("chibi-clash-offline-v2").then(function (cache) {
+            var i = 0;
+            function next() {
+              if (i >= order.length || signal.aborted) return;
+              var url = base + order[i] + "?h=" + hash[order[i]];
+              i++;
+              return cache.match(url, { ignoreVary: true }).then(function (hit) {
+                if (hit) return;
+                return fetch(url + "&r=w", { signal: signal }).then(function (res) {
+                  if (res.ok && res.status === 200) return cache.put(url, res);
+                });
+              }).then(next, function () { if (!signal.aborted) return next(); });
+            }
+            return next();
+          });
+        }).catch(function () {});
+      }
+      function ccStopWarm() {
+        if (ccWarm) ccWarm.abort();
       }
 
       // ---- Browser check: the build uses WebAssembly 2023 (SIMD and native exceptions). Ask old browsers to update
@@ -360,6 +408,7 @@
           ccMark("loader", "loader script ready");
           createUnityInstance(canvas, config, ccProgress).then(function (unityInstance) {
             ccMark("instance", "game engine running");
+            ccStopWarm();
             ccProgress(1);
             ccSplash.classList.add("cc-done");
             setTimeout(function () {

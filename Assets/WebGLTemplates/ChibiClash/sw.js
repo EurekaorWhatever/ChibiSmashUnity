@@ -73,7 +73,7 @@ function dropOlderVersions(cache, url) {
 
 function cacheFirst(event, req, key, url) {
   return caches.open(CACHE).then(function (cache) {
-    return cache.match(key).then(function (hit) {
+    return cache.match(key, { ignoreVary: true }).then(function (hit) {   // versioned: any saved copy of this URL is right
       if (hit) return hit;
       var fromNet = fetch(req);
       event.waitUntil(fromNet.then(function (res) { return save(key, res, url); }).catch(function () {}));

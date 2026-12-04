@@ -295,6 +295,25 @@ namespace ChibiClash
             return drop.Count;
         }
 
+        /// <summary>
+        /// Releases every loaded character not named in <paramref name="keep"/> (all fighters of a 3-4 player match).
+        /// Returns how many were released.
+        /// </summary>
+        public static int ReleaseAllExcept(IEnumerable<string> keep)
+        {
+            var drop = new List<string>();
+            foreach (var id in cache.Keys)
+            {
+                bool kept = false;
+                if (keep != null)
+                    foreach (var k in keep)
+                        if (string.Equals(id, k, System.StringComparison.OrdinalIgnoreCase)) { kept = true; break; }
+                if (!kept) drop.Add(id);
+            }
+            foreach (var id in drop) Release(id);
+            return drop.Count;
+        }
+
         /// <summary>Names of the textures currently loaded for <paramref name="characterId"/> (diagnostics / tests), appended to <paramref name="into"/>.</summary>
         public static void LoadedTextureNames(string characterId, List<string> into)
         {

@@ -70,6 +70,12 @@ namespace ChibiClash
         const float StallSeconds = 20f;
         /// <summary>A pack that failed in the background is tried again this long later (the connection may be back).</summary>
         const float BackgroundRetrySeconds = 30f;
+        /// <summary>
+        /// Most packs downloading at the same time. More only splits weak Wi-Fi between them, so every one arrives late;
+        /// with a cap the pack asked for last (the fighters just picked) starts next and arrives first.
+        /// </summary>
+        public const int MaxParallel = 3;
+        static int wantSeq;   // request order: a higher Want starts first
 
         // ------------------------------------------------------------------------------------------------ mapping
 
@@ -218,6 +224,7 @@ namespace ChibiClash
             public float SimLeft;              // editor simulation
             public float StallTime;            // seconds without download progress
             public float FailedAt = -1f;       // realtime of the last failure (background retry)
+            public int Want;                   // request order (see MaxParallel): the newest request starts first
         }
 
         static readonly Dictionary<string, Pack> packs = new Dictionary<string, Pack>(StringComparer.OrdinalIgnoreCase);
@@ -437,6 +444,7 @@ namespace ChibiClash
                 var p = Get(n);
                 if (p.State == PackState.Failed) { p.State = PackState.NotLoaded; p.Attempts = 0; p.Error = ""; p.Backoff = false; p.Started = false; p.FailedAt = -1f; }
                 if (p.State == PackState.NotLoaded) Begin(p);
+                else if (p.State == PackState.Downloading && !p.Started) p.Want = ++wantSeq;   // asked again: now the newest
             }
             EnsureDriver();
             UpdateOp(op);
@@ -473,11 +481,13 @@ namespace ChibiClash
             var p = Get(pack);
             if (p.State == PackState.Failed) { p.State = PackState.NotLoaded; p.Attempts = 0; p.Error = ""; }
             if (p.State == PackState.NotLoaded) Begin(p);
+            else if (p.State == PackState.Downloading && !p.Started) p.Want = ++wantSeq;
             EnsureDriver();
         }
 
         static void Begin(Pack p)
         {
+            p.Want = ++wantSeq;
             p.State = PackState.Downloading;
             p.Progress = 0f;
             p.Started = false;
@@ -667,6 +677,19 @@ namespace ChibiClash
             return string.IsNullOrEmpty(id) || id.Trim('0').Length == 0 ? DateTime.UtcNow.Ticks.ToString() : Uri.EscapeDataString(id);
         }
 
+        /// <summary>True when fewer than <see cref="MaxParallel"/> packs are downloading and no newer request is waiting.</summary>
+        static bool MayStart(Pack p)
+        {
+            int active = 0;
+            foreach (var q in packs.Values)
+            {
+                if (q == p || q.State != PackState.Downloading || q.Backoff) continue;
+                if (q.Started) active++;
+                else if (q.Want > p.Want) return false;
+            }
+            return active < MaxParallel;
+        }
+
         static void FailAll(string why)
         {
             foreach (var p in packs.Values) if (p.State == PackState.Downloading) Retry(p, why);
@@ -684,6 +707,7 @@ namespace ChibiClash
             if (!p.Started)
             {
                 if (index == null) return;                         // waiting for the index
+                if (!MayStart(p)) return;                          // MaxParallel already downloading, or a newer request waits
                 if (!index.TryGet(p.Name, out var e)) { Fail(p, "pack " + p.Name + " is not in the content index"); return; }
                 string loc = PackFolderUrlOrPath() + p.Name;
                 p.Started = true;

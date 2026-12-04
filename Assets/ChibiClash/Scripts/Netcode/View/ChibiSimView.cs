@@ -83,6 +83,18 @@ namespace ChibiClash.Netcode
         readonly Skin[] _skin = new Skin[ChibiSimState.MaxFighters];
         readonly ClassDef[] _def = new ClassDef[ChibiSimState.MaxFighters];
         int _n = 2;            // fighters drawn (the state's PlayerCount, 2..4)
+
+        // Online correction glide (user 2026-12-04: movement must be super smooth, also with 3-4 players). A late input
+        // can move a predicted fighter; drawn as is, that fighter pops to the corrected place within one tick. Instead
+        // the jump goes into a per-fighter offset that fades out over a few frames. Normal motion is never delayed:
+        // only the part of a step that differs from the motion before it, and only on steps after a rollback, counts.
+        const float GlideTau = 0.06f;          // seconds: the offset fades by e (~63%) in this time, ~95% in 0.18 s
+        const float GlideMinWorld = 0.04f;     // smaller corrections are invisible: drawn as they are
+        const float GlideMaxWorld = 3f;        // bigger ones (a respawn, a real teleport) snap
+        int _rollbacksSeen;
+        readonly Vector3[] _glide = new Vector3[ChibiSimState.MaxFighters];     // offset added to the drawn position
+        readonly Vector3[] _glideE = new Vector3[ChibiSimState.MaxFighters];    // this tick's correction (world)
+        readonly float[] _glideDone = new float[ChibiSimState.MaxFighters];     // part of _glideE already absorbed (alpha)
         ProjVis[] _proj;
         readonly bool[] _weaponHidden = new bool[ChibiSimState.MaxFighters];   // last SpearOut applied to FighterVisual.SetWeaponVisible
         readonly Transform[] _ring = new Transform[ChibiSimState.MaxFighters];   // FireRing visual per fighter (CombatObjects.cs:229-235), shown while RingTicks > 0
@@ -233,6 +245,8 @@ namespace ChibiClash.Netcode
             _before.CopyFrom(state);
             _seen.CopyFrom(state);
             _n = ChibiSimEvents.Fighters(state);
+            _rollbacksSeen = loop is IChibiRollbackFeed rb ? rb.RollbackCount : 0;
+            for (int i = 0; i < _glide.Length; i++) { _glide[i] = _glideE[i] = Vector3.zero; _glideDone[i] = 0f; }
 
             float b0 = Time.realtimeSinceStartup;
             Fx.Init(transform);
@@ -402,8 +416,55 @@ namespace ChibiClash.Netcode
             CaptureMoveset(cur, first);
             _launchFx.OnSimStep(_seen, cur);   // launches / KOs / respawns of this step (reads both states)
             _impactFx.OnSimStep(_seen, cur);   // dashes / landings / take-offs / bounces of this step (reads both states)
+            NoteCorrections(cur);
             _before.CopyFrom(_seen);
             _seen.CopyFrom(cur);
+        }
+
+        /// <summary>
+        /// Per step (before the pair moves on): the rest of the last tick's correction is now fully in the drawn position,
+        /// so it goes into the offset; then, if a rollback happened since the last step, this step's correction is the
+        /// part of the move that the motion before it does not explain (cur minus seen extrapolated by one step).
+        /// </summary>
+        void NoteCorrections(ChibiSimState cur)
+        {
+            for (int i = 0; i < _n; i++)
+            {
+                _glide[i] -= _glideE[i] * (1f - _glideDone[i]);
+                _glideE[i] = Vector3.zero;
+                _glideDone[i] = 0f;
+            }
+            if (!(_loop is IChibiRollbackFeed rb) || rb.RollbackCount == _rollbacksSeen) return;
+            _rollbacksSeen = rb.RollbackCount;
+            for (int i = 0; i < _n; i++)
+            {
+                var a = _before.F[i];
+                var s = _seen.F[i];
+                var c = cur.F[i];
+                var e = new Vector3((c.X - (2 * s.X - a.X)) * MilliToWorld, (c.Y - (2 * s.Y - a.Y)) * MilliToWorld, 0f);
+                float m = e.magnitude;
+                if (m < GlideMinWorld) continue;
+                if (m > GlideMaxWorld) { _glide[i] = Vector3.zero; continue; }
+                _glideE[i] = e;
+            }
+        }
+
+        /// <summary>
+        /// Drawn position of fighter <paramref name="i"/>: the interpolated <paramref name="target"/> plus the fading
+        /// correction offset (see <see cref="NoteCorrections"/>).
+        /// </summary>
+        Vector3 Glide(int i, Vector3 target, float alpha, bool teleport)
+        {
+            if (teleport) { _glide[i] = _glideE[i] = Vector3.zero; return target; }
+            if (_glideE[i] != Vector3.zero)
+            {
+                float a = Mathf.Clamp01(alpha);
+                if (a > _glideDone[i]) { _glide[i] -= _glideE[i] * (a - _glideDone[i]); _glideDone[i] = a; }
+            }
+            if (_glide[i] == Vector3.zero) return target;
+            _glide[i] *= Mathf.Exp(-Time.unscaledDeltaTime / GlideTau);
+            if (_glide[i].sqrMagnitude < 1e-6f || _glide[i].magnitude > GlideMaxWorld) _glide[i] = Vector3.zero;
+            return target + _glide[i];
         }
 
         /// <summary>
@@ -604,7 +665,7 @@ namespace ChibiClash.Netcode
                 var v = _vis[i];
                 bool teleport = System.Math.Abs(f.X - a.X) > 2000 || System.Math.Abs(f.Y - a.Y) > 2000;   // respawn
                 Vector3 p0 = WorldPos(a.X, a.Y), p1 = WorldPos(f.X, f.Y);
-                Vector3 shown = teleport ? p1 : Vector3.Lerp(p0, p1, alpha);
+                Vector3 shown = Glide(i, teleport ? p1 : Vector3.Lerp(p0, p1, alpha), alpha, teleport);
                 // Impact freeze decoration: the sim's hitstop already freezes the world (time scale 0.05); the fighter
                 // that was hit vibrates sideways for exactly that freeze, fading out as it ends (never moves the sim).
                 if (_hitShakeS[i] > 0f)

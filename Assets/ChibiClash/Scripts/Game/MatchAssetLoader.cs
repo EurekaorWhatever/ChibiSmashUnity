@@ -1,10 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 
 namespace ChibiClash
 {
     /// <summary>
-    /// Incremental match preload: both fighters' fight sheets (<see cref="SpriteAnimLibrary.PreloadStep"/>, clips.txt sheet
+    /// Incremental match preload: every fighter's fight sheets (2-4) (<see cref="SpriteAnimLibrary.PreloadStep"/>, clips.txt sheet
     /// clips only) and then the shared FX textures (<see cref="ChibiMatch.WarmSharedFx"/>), a real-time budget per
     /// <see cref="Step"/> call. GameManager drives it once per frame while the wipe covers the screen (offline) or during
     /// the handshake / READY intro (online), so no single frame stalls on the whole load. View-side only: it never
@@ -29,24 +30,55 @@ namespace ChibiClash
         /// <summary>Real-time budget per frame while a fight is already running (online READY intro): a small slice.</summary>
         public const float RunningFrameBudget = 0.006f;
 
-        readonly string _a, _b;
+        readonly string[] _ids;   // distinct, non-empty character ids, in load order
         readonly bool _warmFx;
-        int _stage;   // 0 = first fighter, 1 = second fighter, 2 = FX textures, 3 = done
+        int _stage;   // 0.._ids.Length-1 = fighters, _ids.Length = FX textures, _ids.Length + 1 = done
 
         /// <summary>Loads the characters that play <paramref name="c0"/> and <paramref name="c1"/> (CharacterRoster ids).</summary>
         public MatchAssetLoader(FighterClass c0, FighterClass c1, bool warmFx = true)
             : this(CharacterRoster.Of(c0).Id, CharacterRoster.Of(c1).Id, warmFx) { }
 
         /// <summary>Loads characters <paramref name="a"/> and <paramref name="b"/> (may be equal or empty); FX textures last when <paramref name="warmFx"/>.</summary>
-        public MatchAssetLoader(string a, string b, bool warmFx = true)
+        public MatchAssetLoader(string a, string b, bool warmFx = true) : this(new[] { a, b }, warmFx) { }
+
+        /// <summary>
+        /// Loads every character in <paramref name="ids"/> (2-4 fighters of a group match; repeats and empty ids are
+        /// skipped), then the FX textures when <paramref name="warmFx"/>. A 3-4 player match must load all its fighters
+        /// here: a sheet set loaded on a fight frame stalls that frame and, online, makes rollback catch up.
+        /// </summary>
+        public MatchAssetLoader(IEnumerable<string> ids, bool warmFx = true)
         {
-            _a = a ?? "";
-            _b = string.Equals(_a, b, StringComparison.OrdinalIgnoreCase) ? "" : b ?? "";
+            var list = new List<string>(4);
+            if (ids != null)
+                foreach (var id in ids)
+                {
+                    if (string.IsNullOrEmpty(id)) continue;
+                    bool seen = false;
+                    foreach (var have in list) if (string.Equals(have, id, StringComparison.OrdinalIgnoreCase)) { seen = true; break; }
+                    if (!seen) list.Add(id);
+                }
+            _ids = list.ToArray();
             _warmFx = warmFx;
         }
 
+        /// <summary>Loads the characters of <paramref name="classes"/>[0..<paramref name="count"/>) (CharacterRoster ids).</summary>
+        public static MatchAssetLoader ForClasses(IList<FighterClass> classes, int count, bool warmFx = true) =>
+            new MatchAssetLoader(Ids(classes, count), warmFx);
+
+        /// <summary>Character ids of <paramref name="classes"/>[0..<paramref name="count"/>) (count clamped to the list).</summary>
+        public static List<string> Ids(IList<FighterClass> classes, int count)
+        {
+            var ids = new List<string>(4);
+            if (classes == null) return ids;
+            for (int i = 0; i < count && i < classes.Count; i++) ids.Add(CharacterRoster.Of(classes[i]).Id);
+            return ids;
+        }
+
+        /// <summary>The distinct character ids this loader loads, in order.</summary>
+        public IReadOnlyList<string> CharacterIds => _ids;
+
         /// <summary>True once everything is loaded.</summary>
-        public bool Done => _stage >= 3;
+        public bool Done => _stage > _ids.Length;
 
         /// <summary>
         /// Loads for up to <paramref name="budgetSeconds"/> of real time (at least one clip when anything is left, so it
@@ -56,23 +88,17 @@ namespace ChibiClash
         {
             long start = Stopwatch.GetTimestamp();
             long limit = SpriteAnimLibrary.BudgetTicks(budgetSeconds);
-            while (_stage < 3)
+            int last = _ids.Length + 1;
+            while (_stage < last)
             {
                 float left = budgetSeconds - (float)((Stopwatch.GetTimestamp() - start) / (double)Stopwatch.Frequency);
-                switch (_stage)
+                if (_stage < _ids.Length)
                 {
-                    case 0:
-                        if (!SpriteAnimLibrary.PreloadStep(_a, left)) return false;
-                        break;
-                    case 1:
-                        if (!SpriteAnimLibrary.PreloadStep(_b, left)) return false;
-                        break;
-                    case 2:
-                        if (_warmFx) ChibiMatch.WarmSharedFx();
-                        break;
+                    if (!SpriteAnimLibrary.PreloadStep(_ids[_stage], left)) return false;
                 }
+                else if (_warmFx) ChibiMatch.WarmSharedFx();
                 _stage++;
-                if (_stage < 3 && Stopwatch.GetTimestamp() - start >= limit) return false;
+                if (_stage < last && Stopwatch.GetTimestamp() - start >= limit) return false;
             }
             return true;
         }

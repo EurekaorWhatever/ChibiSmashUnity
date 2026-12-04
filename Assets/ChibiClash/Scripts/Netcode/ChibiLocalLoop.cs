@@ -19,6 +19,16 @@ namespace ChibiClash.Netcode
     }
 
     /// <summary>
+    /// A feed that can correct a state it already showed (online rollback: a late input changes a predicted tick).
+    /// Presenters read <see cref="RollbackCount"/> to tell a correction from normal motion and glide over it.
+    /// </summary>
+    public interface IChibiRollbackFeed
+    {
+        /// <summary>Corrections so far; rises each time predicted ticks were simulated again with real inputs.</summary>
+        int RollbackCount { get; }
+    }
+
+    /// <summary>
     /// Unity host for an offline ChibiLocalSession. Mirrors ChibiP2PPeerLoop: a ChibiTickClock runs the simulation
     /// at exactly ChibiSimConst.TickRate ticks/second (dilation fixed at 1), independent of render rate and of
     /// FixedUpdate. Rendering reads Session.State; RenderAlpha is the fraction of the next tick elapsed.

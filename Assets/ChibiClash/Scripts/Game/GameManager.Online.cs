@@ -566,10 +566,9 @@ namespace ChibiClash
             // plus the opponent's when the room already shows it (cosmetic hint only; the handshake's agreed config is
             // what the match uses, and a wrong guess just loads a sheet set that is released later). Stepped in small
             // slices every frame while handshaking (UpdatePendingOnline).
-            string mine = CharacterRoster.Of(pending.cls[0]).Id;
-            string theirs = RoomOpponentId();
-            if (match == null) SpriteAnimLibrary.ReleaseAllExcept(mine, theirs);   // nothing on screen shows the others
-            onlineLoad = new MatchAssetLoader(mine, theirs);
+            var roomIds = RoomFighterIds(CharacterRoster.Of(pending.cls[0]).Id);
+            if (match == null) SpriteAnimLibrary.ReleaseAllExcept(roomIds);   // nothing on screen shows the others
+            onlineLoad = new MatchAssetLoader(roomIds);
             onlinePeerSeen = false;
             // ST-5: the host's hazards pick travels in the handshake Start message (protocol 4) and becomes HazardsOff on
             // both peers (the joiner takes it from Start).
@@ -608,18 +607,20 @@ namespace ChibiClash
         bool onlinePeerSeen;
 
         /// <summary>
-        /// Character id of the other player's pick in the room we fight from ("" outside a room or when not shown yet).
-        /// A view-side hint for preloading only: the handshake decides the classes.
+        /// Character ids to preload for the fight about to start: <paramref name="mine"/> first, then every other seated
+        /// player's pick in the room we fight from (up to 3 others; none outside a room). A view-side hint only: the
+        /// handshake decides the classes, and a wrong guess is released when the match starts.
         /// </summary>
-        string RoomOpponentId()
+        List<string> RoomFighterIds(string mine)
         {
+            var ids = new List<string>(4) { mine };
             var room = roomsSvc != null && roomsSvc.OwnsLink ? roomsSvc.Current : null;
-            if (room == null) return "";
-            // A 1v1 room fight is seat 0 (host) against seat 1; 3-4 seats load the others on demand (hint only).
-            if (room.Slots.Count != 2) return "";
+            if (room == null) return ids;
             string me = roomsSvc.MyId;
-            var other = room.Slots[0].PlayerId == me ? room.Slots[1] : room.Slots[1].PlayerId == me ? room.Slots[0] : default;
-            return string.IsNullOrEmpty(other.PlayerId) ? "" : CharacterRoster.Of(other.Class).Id;
+            foreach (var seat in room.Slots)
+                if (!string.IsNullOrEmpty(seat.PlayerId) && seat.PlayerId != me && ids.Count < Netcode.ChibiSimState.MaxFighters)
+                    ids.Add(CharacterRoster.Of(seat.Class).Id);
+            return ids;
         }
 
         /// <summary>
@@ -636,7 +637,7 @@ namespace ChibiClash
             {
                 onlinePeerSeen = true;
                 var cfg = m.Config;
-                onlineLoad = new MatchAssetLoader(cfg.Class0, cfg.Class1);   // resumes: progress lives in SpriteAnimLibrary
+                onlineLoad = new MatchAssetLoader(ChibiMatch.ConfigIds(cfg));   // resumes: progress lives in SpriteAnimLibrary
             }
             if (onlineLoad == null) return;
             float budget = m != null && m.Phase == Netcode.ChibiOnlinePhase.Handshaking
@@ -662,8 +663,8 @@ namespace ChibiClash
                 exitPrompt = false;
                 roomDialog = false;
                 var agreed = m.Config;
-                ChibiMatch.ReleaseUnusedSheets(agreed.Class0, agreed.Class1);   // a wrong room guess is dropped here
-                onlineLoad = new MatchAssetLoader(agreed.Class0, agreed.Class1);   // the rest: READY intro slices
+                ChibiMatch.ReleaseUnusedSheets(agreed);   // a wrong room guess is dropped here; all 2-4 fighters stay
+                onlineLoad = new MatchAssetLoader(ChibiMatch.ConfigIds(agreed));   // the rest: READY intro slices
                 match = ChibiMatch.CreateOnline(this, pendingOnline, pendingOnlineInput, pending.weapon[0]);
                 // SEC-004: in a room the names come from the lobby (each player's own claimed name), not from the handshake.
                 if (roomsSvc.OwnsLink) match.SetRoomNames(roomsSvc.SeatNames());
