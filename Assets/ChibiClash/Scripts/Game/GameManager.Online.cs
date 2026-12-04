@@ -212,14 +212,19 @@ namespace ChibiClash
 
         /// <summary>
         /// The player age record (market analysis): one row per new player, written once the player has given their
-        /// age AND created their identity name. File: PlayerAgeLedger.FileName in the game's data folder.
+        /// age AND created their identity name. File: PlayerAgeLedger.FileName in &lt;project&gt;/PlayerNames/ in the editor,
+        /// in the game's data folder in builds.
         /// </summary>
         void RecordNewPlayer()
         {
             if (Save.ageRecorded || Save.age <= 0) return;
             string name = Netcode.ChibiSocialRules.CleanSavedName(Save.playerName);
             if (name.Length == 0) return;
-            var ledger = new PlayerAgeLedger(System.IO.Path.Combine(Application.persistentDataPath, PlayerAgeLedger.FileName));
+            // In the editor the file sits in the project (PlayerNames/, git-ignored player data); builds use the data folder.
+            string folder = Application.isEditor
+                ? System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Application.dataPath), "PlayerNames")
+                : Application.persistentDataPath;
+            var ledger = new PlayerAgeLedger(System.IO.Path.Combine(folder, PlayerAgeLedger.FileName));
             string row = PlayerAgeLedger.Row(name, Save.age, Netcode.ChibiRegions.DeviceCountry(), Application.platform.ToString(),
                                              Application.version, System.DateTime.UtcNow);
             if (ledger.Append(row)) Save.ageRecorded = true;
