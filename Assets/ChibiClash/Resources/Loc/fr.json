@@ -126,7 +126,7 @@
   "collection.dup_suffix": "  (doublon +20)",
   "collection.new_suffix": "  NOUVEAU !",
   "collection.pull_toast": "{0}! {1} · {2}",
-  "settings.match_time_value": "{0} secondes  <size=12><color=#9AA6BC>(identique pour chaque match)</color></size>",
+  "settings.match_time_value": "{0} secondes",
   "settings.change_name_as": "CHANGER DE NOM  ·  {0}",
   "settings.change_name": "CHANGER DE NOM",
   "rarity.common": "COMMUN",

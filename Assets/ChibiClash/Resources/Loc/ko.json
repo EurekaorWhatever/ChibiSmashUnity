@@ -126,7 +126,7 @@
   "collection.dup_suffix": "  (중복 +20)",
   "collection.new_suffix": "  NEW!",
   "collection.pull_toast": "{0}! {1} · {2}",
-  "settings.match_time_value": "{0}초  <size=12><color=#9AA6BC>(모든 경기 고정)</color></size>",
+  "settings.match_time_value": "{0}초",
   "settings.change_name_as": "이름 변경  ·  {0}",
   "settings.change_name": "이름 변경",
   "rarity.common": "일반",

@@ -2,7 +2,23 @@ using UnityEngine;
 
 namespace ChibiClash
 {
+    /// <summary>Playable fighter classes. Add a new character by appending a value (never reorder: the value is on the wire).</summary>
     public enum FighterClass { Melee, Heavy, Ranged, Magic, Polearm }
+
+    /// <summary>
+    /// Roster capacity. The online protocol, rooms and select screens carry up to <see cref="Capacity"/> classes
+    /// (5 bits on the wire); <see cref="Count"/> of them exist today. Adding a character = one enum value + its
+    /// CharacterRoster / ClassData / ChibiCombatStats / moveset entries; no netcode change is needed up to 30.
+    /// </summary>
+    public static class FighterClasses
+    {
+        /// <summary>Most classes the netcode and menus can carry.</summary>
+        public const int Capacity = 30;
+        /// <summary>Classes defined right now (the enum's length).</summary>
+        public static readonly int Count = System.Enum.GetValues(typeof(FighterClass)).Length;
+        /// <summary>True for a class that exists in this build.</summary>
+        public static bool IsDefined(int c) => c >= 0 && c < Count;
+    }
 
     public enum Gesture { None, CrossArms, PunchForward, RaiseHands }
 

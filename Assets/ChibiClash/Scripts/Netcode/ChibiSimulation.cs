@@ -592,7 +592,7 @@ namespace ChibiClash.Netcode
                       SM = ChibiMove.FSummonMinions, SC = ChibiMove.FSummonCloud;
             // Projectile flags and kinds (projectile-conversion.md section 6).
             const int PH = ChibiProjectileSim.FHoming, PD = ChibiProjectileSim.FDestructible;
-            var t = new ChibiMove[5][];
+            var t = new ChibiMove[FighterClasses.Count][];
 
             // Melee normals match Fighter.NormalStrike: MeleeBox(Def.reach * (heavy ? 1.15 : 1), 1.3) spans from the
             // fighter's centre to reach + 0.3 ahead, 1.3 tall around the body centre (0.675 above the feet).

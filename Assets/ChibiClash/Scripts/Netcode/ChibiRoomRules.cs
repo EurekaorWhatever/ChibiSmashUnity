@@ -174,7 +174,7 @@ namespace ChibiClash.Netcode
 
         static ChibiRoomSlot Slot(ChibiRoomRawPlayer p)
         {
-            bool classOk = int.TryParse(p.Class, out int c) && c >= 0 && c <= (int)FighterClass.Polearm;
+            bool classOk = int.TryParse(p.Class, out int c) && FighterClasses.IsDefined(c);
             return new ChibiRoomSlot
             {
                 PlayerId = p.Id,

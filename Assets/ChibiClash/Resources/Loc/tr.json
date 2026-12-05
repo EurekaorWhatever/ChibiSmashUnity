@@ -126,7 +126,7 @@
   "collection.dup_suffix": "  (kopya +20)",
   "collection.new_suffix": "  YENİ!",
   "collection.pull_toast": "{0}! {1} · {2}",
-  "settings.match_time_value": "{0} saniye  <size=12><color=#9AA6BC>(her maç için sabit)</color></size>",
+  "settings.match_time_value": "{0} saniye",
   "settings.change_name_as": "ADI DEĞİŞTİR  ·  {0}",
   "settings.change_name": "ADI DEĞİŞTİR",
   "rarity.common": "SIRADAN",

@@ -126,7 +126,7 @@
   "collection.dup_suffix": "  (повтор +20)",
   "collection.new_suffix": "  НОВОЕ!",
   "collection.pull_toast": "{0}! {1} · {2}",
-  "settings.match_time_value": "{0} сек.  <size=12><color=#9AA6BC>(одинаково для всех матчей)</color></size>",
+  "settings.match_time_value": "{0} сек.",
   "settings.change_name_as": "СМЕНИТЬ ИМЯ  ·  {0}",
   "settings.change_name": "СМЕНИТЬ ИМЯ",
   "rarity.common": "ОБЫЧНЫЙ",

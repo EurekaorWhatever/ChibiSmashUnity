@@ -244,12 +244,15 @@ namespace ChibiClash
         void CollRoster(float t)
         {
             var all = CharacterRoster.All;
-            const float size = 84f, gap = 8f;
+            // Five fighters fill one column; a bigger roster (up to FighterClasses.Capacity) uses smaller cards in columns.
+            int perCol = 5, cols = (all.Length + perCol - 1) / perCol;
+            if (cols > 2) perCol = (all.Length + 2) / 3;
+            float gap = 8f, size = Mathf.Min(84f, (5f * 92f - gap * (perCol - 1)) / perCol);
             float y0 = 176f;
             for (int i = 0; i < all.Length; i++)
             {
                 var c = all[i];
-                var r = new Rect(40f, y0 + i * (size + gap), size, size);
+                var r = new Rect(40f + (i / perCol) * (size + gap), y0 + (i % perCol) * (size + gap), size, size);
                 bool sel = i == collIndex;
                 bool click = Gui.Hit(r, out bool hot);
                 if (hot && !sel) r.x += 4f;

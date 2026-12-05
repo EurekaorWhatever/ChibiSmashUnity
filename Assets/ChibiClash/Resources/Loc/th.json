@@ -126,7 +126,7 @@
   "collection.dup_suffix": "  (ซ้ำ +20)",
   "collection.new_suffix": "  ใหม่!",
   "collection.pull_toast": "{0}! {1} · {2}",
-  "settings.match_time_value": "{0} วินาที  <size=12><color=#9AA6BC>(คงที่ทุกแมตช์)</color></size>",
+  "settings.match_time_value": "{0} วินาที",
   "settings.change_name_as": "เปลี่ยนชื่อ  ·  {0}",
   "settings.change_name": "เปลี่ยนชื่อ",
   "rarity.common": "ธรรมดา",

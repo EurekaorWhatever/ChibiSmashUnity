@@ -126,7 +126,7 @@
   "collection.dup_suffix": "  (重复 +20)",
   "collection.new_suffix": "  新！",
   "collection.pull_toast": "{0}！{1} · {2}",
-  "settings.match_time_value": "{0} 秒  <size=12><color=#9AA6BC>（每场对局固定）</color></size>",
+  "settings.match_time_value": "{0} 秒",
   "settings.change_name_as": "更改名称  ·  {0}",
   "settings.change_name": "更改名称",
   "rarity.common": "普通",

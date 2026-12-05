@@ -126,7 +126,7 @@
   "collection.dup_suffix": "  (trùng +20)",
   "collection.new_suffix": "  MỚI!",
   "collection.pull_toast": "{0}! {1} · {2}",
-  "settings.match_time_value": "{0} giây  <size=12><color=#9AA6BC>(cố định cho mọi trận)</color></size>",
+  "settings.match_time_value": "{0} giây",
   "settings.change_name_as": "ĐỔI TÊN  ·  {0}",
   "settings.change_name": "ĐỔI TÊN",
   "rarity.common": "THƯỜNG",

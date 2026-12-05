@@ -222,8 +222,9 @@ namespace ChibiClash.Netcode
         /// 6: 2-4 players over a star (four-player-design.md 2.3): input datagrams carry player blocks with a slot, extra
         /// acks and the host's leave frames; Start carries player count, mode, teams, 4 seats and the receiver's slot; new
         /// Roster control message with every player's name.
+        /// 7: fighter class is 5 bits in Hello / Start (roster capacity 30, FighterClasses.Capacity).
         /// </summary>
-        public const int ProtocolVersion = 6;
+        public const int ProtocolVersion = 7;
         /// <summary>
         /// Capacity of every send/receive BitBuffer. Worst case is 1670 bits = 209 bytes (4 full blocks); 216 stays under
         /// the mux's <see cref="ChibiChannelMux.MaxDatagram"/> (256) and far below Relay's 1400-byte limit.

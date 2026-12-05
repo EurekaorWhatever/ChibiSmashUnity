@@ -517,7 +517,6 @@ namespace ChibiClash
                 Gui.Text(new Rect(q.x + 18f, y + 36f, q.width - 36f, 16f), (quest.completions > 0 ? Loc.T("quests.progress_completed", quest.progress, quest.target, quest.completions) : Loc.T("quests.progress", quest.progress, quest.target)), 11, Gui.Muted, TextAnchor.MiddleLeft, false);
                 y += 62f;
             }
-            Gui.Text(new Rect(q.x + 18f, q.yMax - 54f, q.width - 36f, 46f), Loc.T("quests.coins_note"), 12, Gui.Muted, TextAnchor.MiddleLeft, false);
         }
 
         // ---------------------------------------------------------------- ARCADE
@@ -628,7 +627,6 @@ namespace ChibiClash
                 Gui.Text(new Rect(g.x + 6f, g.y + 144f, gw - 12f, 40f), Loc.T(TrainingUses[i]), 11, Gui.Muted, TextAnchor.UpperCenter, false);
             }
             y += 205f;
-            Gui.Text(new Rect(x, y, w, 20f), Loc.T("training.slouch_note"), 12, Gui.Muted, TextAnchor.MiddleLeft, false);
 
             if (Gui.Button(new Rect(a.x, a.y + 415f, 250f, 48f), Save.settings.useWebcam ? Loc.T("training.camera_on") : Loc.T("training.camera_off"), Gui.P2, 16, true, Save.settings.useWebcam))
             {
@@ -655,10 +653,12 @@ namespace ChibiClash
             {
                 var c = CharacterRoster.All[i];
                 if (c.Class == armoryClass) Gui.PreferNext();
-                var br = new Rect(a.x, a.y + i * 62f, 180f, 54f);
+                int perCol = CharacterRoster.All.Length <= 6 ? 6 : 10;   // a big roster wraps into a second column
+                float rh = CharacterRoster.All.Length <= 6 ? 62f : 40f;
+                var br = new Rect(a.x + (i / perCol) * 188f, a.y + (i % perCol) * rh, 180f, rh - 8f);
                 if (Gui.Button(br, "      " + Hud.CharNameUpper(c.Class), c.Primary, 15, true, armoryClass == c.Class))
                     armoryClass = c.Class;
-                var port = new Rect(br.x + 8f, br.y + 5f, 44f, 44f);
+                var port = new Rect(br.x + 8f, br.y + 5f, br.height - 10f, br.height - 10f);
                 CharacterArt.DrawPortrait(port, c);
                 Gui.Frame(port, c.Accent, 1f);
             }
@@ -758,18 +758,6 @@ namespace ChibiClash
             Gui.Text(new Rect(x + 220f, y, 350f, 40f), Loc.T("settings.match_time_value", MatchController.MatchSeconds), 16, Gui.Paper, TextAnchor.MiddleLeft);
             y += 50f;
 
-            Gui.Text(new Rect(x, y, 200f, 40f), Loc.T("settings.cpu_difficulty"), 16, Gui.Paper, TextAnchor.MiddleLeft);
-            for (int i = 1; i <= 3; i++)
-            {
-                if (s.cpuDifficulty == i) Gui.PreferNext();
-                if (Gui.Button(new Rect(x + 220f + (i - 1) * 120f, y, 110f, 40f), Loc.T(DifficultyUpper[i]), Gui.P2, 15, true, s.cpuDifficulty == i))
-                {
-                    s.cpuDifficulty = i;
-                    Save.Save();
-                }
-            }
-            y += 50f;
-
             if (Toggle(x, ref y, Loc.T("settings.camera_tracking"), ref s.useWebcam)) WebcamFeed.SetEnabled(s.useWebcam);
             Toggle(x, ref y, Loc.T("settings.cv_overlay"), ref s.showCvOverlay);
             Toggle(x, ref y, Loc.T("settings.precheck"), ref s.preMatchCheck);
@@ -828,8 +816,7 @@ namespace ChibiClash
             float colW = c.width - 40f;
             const float keyW = 200f;
             // Every action in Bindings (Count grows with new buttons): rows shrink to fit the panel.
-            const float helpH = 84f;   // the help text below the rows (4 lines in the longest languages)
-            float rowH = Mathf.Min(29f, (c.height - 50f - helpH - 8f) / Bindings.Count);
+            float rowH = Mathf.Min(29f, (c.height - 50f - 8f) / Bindings.Count);
             {
                 const int pn = 0;
                 float bx = c.x + 20f, by = c.y + 50f;
@@ -850,9 +837,6 @@ namespace ChibiClash
                     by += rowH;
                 }
             }
-            Gui.Text(new Rect(c.x + 20f, c.yMax - helpH - 4f, c.width - 40f, helpH),
-                Loc.T("settings.keys_help"),
-                11, Gui.Muted, TextAnchor.UpperLeft, false);
         }
 
         static readonly string[] Percent = { "0%", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%" };

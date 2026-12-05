@@ -126,7 +126,7 @@
   "collection.dup_suffix": "  (doppione +20)",
   "collection.new_suffix": "  NUOVO!",
   "collection.pull_toast": "{0}! {1} · {2}",
-  "settings.match_time_value": "{0} secondi  <size=12><color=#9AA6BC>(uguale per ogni partita)</color></size>",
+  "settings.match_time_value": "{0} secondi",
   "settings.change_name_as": "CAMBIA NOME  ·  {0}",
   "settings.change_name": "CAMBIA NOME",
   "rarity.common": "COMUNE",

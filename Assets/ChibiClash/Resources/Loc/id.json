@@ -126,7 +126,7 @@
   "collection.dup_suffix": "  (duplikat +20)",
   "collection.new_suffix": "  BARU!",
   "collection.pull_toast": "{0}! {1} · {2}",
-  "settings.match_time_value": "{0} detik  <size=12><color=#9AA6BC>(sama untuk setiap pertandingan)</color></size>",
+  "settings.match_time_value": "{0} detik",
   "settings.change_name_as": "GANTI NAMA  ·  {0}",
   "settings.change_name": "GANTI NAMA",
   "rarity.common": "BIASA",

@@ -221,24 +221,24 @@ namespace ChibiClash.Netcode
     /// <summary>
     /// Wire format of control datagrams (bits, LSB first, via <see cref="BitBuffer"/>):
     ///   8 magic 0xC9, 4 type, then
-    ///   Hello : 8 protocol, 16 rules, 4 class, 1 passive, [name]
-    ///   Start : 8 protocol, 16 rules, 32 seed, 2 playerCount - 1, 1 mode, 4 teamOf, 4 x (4 class, 1 passive), 4 stage,
+    ///   Hello : 8 protocol, 16 rules, 5 class, 1 passive, [name]
+    ///   Start : 8 protocol, 16 rules, 32 seed, 2 playerCount - 1, 1 mode, 4 teamOf, 4 x (5 class, 1 passive), 4 stage,
     ///           1 hazardsOff, 2 receiver slot, 4 inputDelay, 4 maxPrediction, 16 disconnectTicks, 32 matchHash, [name]
-    ///           (protocol 6: 2-4 players; seats at or above playerCount are written as 0)
+    ///           (protocol 6: 2-4 players; seats at or above playerCount are written as 0; protocol 7: 5-bit class, 30 max)
     ///   Roster: 32 matchHash, 2 playerCount - 1, then one [name] per slot (protocol 6)
     ///   Ready : 32 matchHash
     ///   Reject/Leave : 8 reason
     ///   [name] (optional trailer, cosmetic): 5 length (0..24), then 6 bits per character, an index into
     ///          NameAlphabet. A datagram that ends before the trailer means "no name" (older builds), so adding
     ///          it did not change the protocol version. A length above 24 is malformed.
-    /// Start + 24-char name = 158 + 149 = 307 bits = 39 bytes; Roster of 4 full names = 46 + 4 x 149 = 642 bits = 81 bytes.
+    /// Start + 24-char name = 162 + 149 = 311 bits = 39 bytes; Roster of 4 full names = 46 + 4 x 149 = 642 bits = 81 bytes.
     /// </summary>
     public static class ChibiControlCodec
     {
         public const byte Magic = 0xC9;
         /// <summary>Buffer size for control datagrams.</summary>
         public const int MaxBytes = 96;
-        const int ClassBits = 4, StageBits = 4, NameLengthBits = 5, NameCharBits = 6;
+        const int ClassBits = 5, StageBits = 4, NameLengthBits = 5, NameCharBits = 6;
         /// <summary>Longest name on the wire (equals ChibiSocialRules.DisplayMax).</summary>
         public const int NameMaxChars = 24;
         /// <summary>
@@ -424,8 +424,8 @@ namespace ChibiClash.Netcode
             return h;
         }
 
-        /// <summary>Legal fighter class value (wire values are 4 bits; only 0..4 exist).</summary>
-        public static bool ValidClass(FighterClass c) => c >= FighterClass.Melee && c <= FighterClass.Polearm;
+        /// <summary>Legal fighter class value (wire values are 5 bits = up to 30 classes; only defined ones are legal).</summary>
+        public static bool ValidClass(FighterClass c) => FighterClasses.IsDefined((int)c);
     }
 
     // =====================================================================================================

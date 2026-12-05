@@ -65,7 +65,7 @@ namespace ChibiClash.Tests
         /// stage range is 0..7; Hello keeps its layout, only its protocol byte (and the rules field) change.
         /// 5: re-recorded ON PURPOSE (review 2026-11-16, netcode hardening) - same layout, new rollback/result rules
         /// (DisconnectTicks cap, input-progress timeout, MatchComplete and never-started scoring).</remarks>
-        const int PinnedProtocolVersion = 6;
+        const int PinnedProtocolVersion = 7;
         /// <summary>Hash of every gameplay constant table + the fixture config (ChibiMatchConfig.ComputeHash).</summary>
         const uint GoldenConfigHash = 0x6B8F535Du;
         /// <summary>Final state checksum of fixture match A after <see cref="Ticks"/> ticks.</summary>
@@ -83,7 +83,7 @@ namespace ChibiClash.Tests
         /// Rules 25 (4-player rules, 2026-11-23): only the rules byte moved (0x80 -> 0x90); layout unchanged, no protocol bump.
         /// Rules 26 (pose ultimate, 2026-11-26): only the rules byte moved (0x90 -> 0xa0); layout unchanged, no protocol bump.</remarks>
         // v27 (2026-11-27): only the rules field moved (a0 -> b0); same layout, same protocol.
-        const string GoldenHelloHex = "c961b001208922ae1a";
+        const string GoldenHelloHex = "c971b0012012455c35";
 
         const int Ticks = 1800;   // 30 s of play: movement, attacks, skills, jumps, hits, KOs
         const int FourTicks = 600;   // 10 s of 4-fighter play: crowded hits, grabs, shots and a few KOs

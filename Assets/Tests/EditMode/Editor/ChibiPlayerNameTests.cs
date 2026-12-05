@@ -81,7 +81,7 @@ namespace ChibiClash.Tests
             b.Write((uint)ChibiControlType.Hello, 4);
             b.Write((uint)ChibiPacketCodec.ProtocolVersion, 8);
             b.Write((uint)ChibiMatchConfig.RulesVersion, 16);
-            b.Write((uint)FighterClass.Heavy, 4);
+            b.Write((uint)FighterClass.Heavy, 5);   // protocol 7: 5-bit class
             b.Write(0u, 1);
             var rx = new BitBuffer(ChibiControlCodec.MaxBytes);
             rx.LoadFrom(b.Bytes, b.ByteLength);
@@ -101,7 +101,7 @@ namespace ChibiClash.Tests
             b.Write((uint)ChibiControlType.Hello, 4);
             b.Write((uint)ChibiPacketCodec.ProtocolVersion, 8);
             b.Write((uint)ChibiMatchConfig.RulesVersion, 16);
-            b.Write((uint)FighterClass.Heavy, 4);
+            b.Write((uint)FighterClass.Heavy, 5);   // protocol 7: 5-bit class
             b.Write(0u, 1);
             b.Write(31u, 5);   // claims 31 characters (max is 24)
             for (int i = 0; i < 31; i++) b.Write(0u, 6);

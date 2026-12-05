@@ -1382,11 +1382,13 @@ namespace ChibiClash
             y += 36f;
 
             int n = CharacterRoster.All.Length;
-            float tw = (w - (n - 1) * 8f) / n, th = Mathf.Min(tw, 104f);
+            // One row for up to 6 fighters; a bigger roster (up to FighterClasses.Capacity) wraps into rows of 10.
+            int perRow = n <= 6 ? n : 10, rowsN = (n + perRow - 1) / perRow;
+            float tw = (w - (perRow - 1) * 8f) / perRow, th = Mathf.Min(tw, rowsN > 1 ? 104f / rowsN + 16f : 104f);
             for (int i = 0; i < n; i++)
             {
                 var c = CharacterRoster.All[i];
-                var t = new Rect(x + i * (tw + 8f), y, tw, th + 22f);
+                var t = new Rect(x + (i % perRow) * (tw + 8f), y + (i / perRow) * (th + 26f), tw, th + 22f);
                 bool sel = pending.cls[0] == c.Class;
                 if (sel) Gui.PreferNext();
                 bool click = Gui.Hit(t, out bool hot, enabled);
@@ -1404,7 +1406,7 @@ namespace ChibiClash
                     pending.weapon[0] = 0;
                 }
             }
-            y += th + 32f;
+            y += rowsN * (th + 26f) + 6f;
 
             var ch = CharacterRoster.Of(pending.cls[0]);
             var def = ClassDef.Get(pending.cls[0]);

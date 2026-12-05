@@ -16,7 +16,12 @@ namespace ChibiClash
     {
         enum SlotState { Picking, Loadout, Ready }
 
-        const int RosterCols = 3, RosterRows = 2, RosterTiles = RosterCols * RosterRows, RandomTile = RosterTiles - 1;
+        // The grid grows with the roster (up to FighterClasses.Capacity = 30 fighters + RANDOM): 5 fighters keep the
+        // original 3 x 2 layout; more fighters add columns, then rows. RANDOM is always the last tile.
+        static int RosterTiles => CharacterRoster.All.Length + 1;
+        static int RandomTile => RosterTiles - 1;
+        static int RosterCols => RosterTiles <= 6 ? 3 : RosterTiles <= 12 ? 4 : RosterTiles <= 20 ? 5 : RosterTiles <= 24 ? 6 : 8;
+        static int RosterRows => (RosterTiles + RosterCols - 1) / RosterCols;
 
         readonly SlotState[] slotState = new SlotState[2];
         readonly int[] cursor = new int[2];
@@ -160,9 +165,19 @@ namespace ChibiClash
 
         void MoveCursor(int s, int dx, int dy)
         {
-            int col = Mod(cursor[s] % RosterCols + dx, RosterCols);
-            int row = Mod(cursor[s] / RosterCols + dy, RosterRows);
-            SetCursor(s, row * RosterCols + col);
+            int cols = RosterCols, rows = RosterRows, tiles = RosterTiles;
+            int col = cursor[s] % cols, row = cursor[s] / cols;
+            if (dx != 0)
+            {
+                int inRow = Mathf.Min(cols, tiles - row * cols);   // the last row may be short
+                col = Mod(col + dx, inRow);
+            }
+            if (dy != 0)
+            {
+                row = Mod(row + dy, rows);
+                if (row * cols + col >= tiles) col = tiles - 1 - row * cols;   // short last row: snap to its end
+            }
+            SetCursor(s, Mathf.Clamp(row * cols + col, 0, tiles - 1));
         }
 
         void SetCursor(int s, int t)
@@ -336,7 +351,7 @@ namespace ChibiClash
 
         void Roster(Rect g)
         {
-            const float gap = 10f;
+            float gap = RosterTiles > 6 ? 6f : 10f;
             float tw = (g.width - gap * (RosterCols - 1)) / RosterCols;
             float th = (g.height - gap * (RosterRows - 1)) / RosterRows;
             Gui.Skew(new Rect(g.x - 16f, g.y - 12f, g.width + 32f, g.height + 24f), new Color(0.04f, 0.07f, 0.13f, 0.92f), 0.05f);
@@ -344,7 +359,7 @@ namespace ChibiClash
             Gui.Skew(new Rect(g.center.x, g.y - 12f, g.width * 0.5f + 16f, 3f), Gui.P2, 0.05f);
             for (int t = 0; t < RosterTiles; t++)
             {
-                float ap = Gui.EaseOut((Since - 0.08f - t * 0.05f) / 0.3f);
+                float ap = Gui.EaseOut((Since - 0.08f - Mathf.Min(t, 12) * 0.05f) / 0.3f);
                 var r = new Rect(g.x + (t % RosterCols) * (tw + gap), g.y + (t / RosterCols) * (th + gap) + (1f - ap) * 24f, tw, th);
                 Gui.Alpha = ap;
                 Tile(t, r);
@@ -381,25 +396,29 @@ namespace ChibiClash
             Color fill = random ? new Color(0.13f, 0.11f, 0.07f) : Color.Lerp(new Color(0.08f, 0.12f, 0.22f), ch.Primary, 0.25f);
             Gui.Rect(new Rect(r.x + 4f, r.y + 4f, r.width, r.height), new Color(0f, 0f, 0f, 0.45f));
             Gui.Rect(r, fill);
-            var bar = new Rect(r.x, r.yMax - 30f, r.width, 30f);
+            // Small tiles (a big roster): a thinner name bar, smaller name, no role line.
+            bool compact = r.height < 90f || r.width < 80f;
+            float barH = compact ? 16f : 30f, pad = compact ? 3f : 8f;
+            int nameSize = compact ? 10 : 17;
+            var bar = new Rect(r.x, r.yMax - barH, r.width, barH);
             if (ch != null)
             {
                 Gui.HalftoneFade(new Rect(r.x, r.y, r.width, r.height * 0.55f), WithA(ch.Accent, 0.3f));
-                float ps = Mathf.Min(r.width, r.height - 26f);
+                float ps = Mathf.Min(r.width, r.height - barH + 4f);
                 CharacterArt.DrawPortrait(new Rect(r.center.x - ps * 0.5f, r.y + 2f, ps, ps), ch);
                 Gui.Rect(bar, new Color(0.03f, 0.05f, 0.1f, 0.92f));
                 Gui.Rect(new Rect(bar.x, bar.y, bar.width, 2f), ch.Primary);
-                Gui.Display(new Rect(bar.x + 8f, bar.y + 1f, bar.width - 16f, 18f), Hud.CharNameUpper(ch.Class), 17, Gui.Paper, TextAnchor.MiddleLeft, 0.15f);
-                Gui.Text(new Rect(bar.x + 8f, bar.y + 17f, bar.width - 16f, 12f), ch.RoleText.ToUpper(), 9, ch.Accent, TextAnchor.MiddleLeft, true, false);
+                Gui.Display(new Rect(bar.x + pad, bar.y + 1f, bar.width - pad * 2f, compact ? barH - 1f : 18f), Hud.CharNameUpper(ch.Class), nameSize, Gui.Paper, TextAnchor.MiddleLeft, 0.15f);
+                if (!compact) Gui.Text(new Rect(bar.x + 8f, bar.y + 17f, bar.width - 16f, 12f), ch.RoleText.ToUpper(), 9, ch.Accent, TextAnchor.MiddleLeft, true, false);
             }
             else
             {
                 Gui.Hatch(r, WithA(Gui.Gold, 0.08f), 12f, now * 0.3f);
-                Gui.Display(new Rect(r.x, r.y, r.width, r.height - 26f), "?", 64, Gui.Gold, TextAnchor.MiddleCenter, 0.15f);
+                Gui.Display(new Rect(r.x, r.y, r.width, r.height - barH + 4f), "?", compact ? 30 : 64, Gui.Gold, TextAnchor.MiddleCenter, 0.15f);
                 Gui.Rect(bar, new Color(0.03f, 0.05f, 0.1f, 0.92f));
                 Gui.Rect(new Rect(bar.x, bar.y, bar.width, 2f), Gui.Gold);
-                Gui.Display(new Rect(bar.x + 8f, bar.y + 1f, bar.width - 16f, 18f), Loc.T("select.random"), 17, Gui.Gold, TextAnchor.MiddleLeft, 0.15f);
-                Gui.Text(new Rect(bar.x + 8f, bar.y + 17f, bar.width - 16f, 12f), Loc.T("select.fate"), 9, Gui.Muted, TextAnchor.MiddleLeft, true, false);
+                Gui.Display(new Rect(bar.x + pad, bar.y + 1f, bar.width - pad * 2f, compact ? barH - 1f : 18f), Loc.T("select.random"), nameSize, Gui.Gold, TextAnchor.MiddleLeft, 0.15f);
+                if (!compact) Gui.Text(new Rect(bar.x + 8f, bar.y + 17f, bar.width - 16f, 12f), Loc.T("select.fate"), 9, Gui.Muted, TextAnchor.MiddleLeft, true, false);
             }
             Gui.Frame(r, Gui.Steel, 1f);
             if (hot) Gui.Frame(new Rect(r.x - 1f, r.y - 1f, r.width + 2f, r.height + 2f), Gui.Paper, 2f);
