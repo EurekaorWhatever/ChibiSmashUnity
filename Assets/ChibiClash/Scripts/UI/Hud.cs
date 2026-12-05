@@ -36,9 +36,8 @@ namespace ChibiClash
             var s = m.State;
             if (s == null) return Action.None;
             var settings = gm.Save.settings;
-            cvTop = m.PlayerCount > 2;
             Track(m);
-            BuildPlates(m, settings.showCvOverlay);
+            BuildPlates(m);
             Tags(m);
             Popups();
 
@@ -58,17 +57,6 @@ namespace ChibiClash
             }
             Timer(m);
             if (m.Config.training) TrainingReadout(m);
-
-            // The camera panel only when the camera is on: with it off the box only said "camera off" (2026-12-03).
-            if (settings.showCvOverlay && settings.useWebcam)
-            {
-                for (int i = 0; i < 2; i++)
-                {
-                    var tr = m.Tracker(i);
-                    if (tr == null) continue;
-                    Gui.CvPanel(CvRect(i), tr, StateColor(m, i), i == 0 && settings.useWebcam, Loc.T(CvTitles[i * 2 + (tr.IsLive ? 1 : 0)]));
-                }
-            }
 
             bool both = PromptVisible(s.F[0]) && PromptVisible(s.F[1]);
             for (int i = 0; i < 2; i++)
@@ -206,11 +194,7 @@ namespace ChibiClash
                 bool showKeys = !m.IsCpu(i) && (!m.Online || i == m.LocalPlayer) && (m.Online || i < 2);   // key layouts exist for P1 / P2 only
                 int keyPlayer = m.Online ? 0 : i;
                 subLine[i] = ch.Weapon + " · " + def.passiveNames[f.Passive];
-                // Rules v26: with the camera on, holding the class pose fires the ult too, so the prompt names it.
-                var tr = m.Tracker(i);
-                bool pose = showKeys && tr != null && tr.Source is AutoPoseSource ap && ap.WantsCamera;
                 ultReady[i] = !showKeys ? Loc.T("hud.ult_ready")
-                            : pose ? Loc.T("hud.ult_ready_pose", Bindings.Label(keyPlayer, BindAction.Ultimate), ClassDef.GestureName(def.ultGesture))
                             : Loc.T("hud.ult_ready_press", Bindings.Label(keyPlayer, BindAction.Ultimate));
                 for (int s = 0; s < 3; s++)
                 {
@@ -582,7 +566,6 @@ namespace ChibiClash
 
         // ================================================================ cached text (perf audit P4: no per-OnGUI strings)
 
-        static readonly string[] CvTitles = { "hud.cv_p1_sim", "hud.cv_p1_live", "hud.cv_p2_sim", "hud.cv_p2_live" };
         static readonly string[] Digits = { "0", "1", "2", "3" };
         static readonly string[] UltPctText = new string[101];
         static int ultPctVersion = -1;
@@ -690,9 +673,7 @@ namespace ChibiClash
                     var f = m.State.F[i];
                     resStocks[i] = Stocks(f.Stocks) + "  ·";
                     resPct[i] = (Mathf.Min(f.PctM, ChibiPercentConst.PctCapM) / 100 / 10f).ToString("0.0") + "%";
-                    var tr = m.Tracker(i);
-                    resStats[i] = Loc.T("results.stats", f.HitsLanded, f.CombosLanded, f.MaxCombo) + Loc.T("results.stats2", f.UltsUsed, f.Parries) +
-                             (tr == null || !tr.PostureSampled ? "" : Loc.T("results.posture", Mathf.RoundToInt(tr.PostureAverage * 100f)));
+                    resStats[i] = Loc.T("results.stats", f.HitsLanded, f.CombosLanded, f.MaxCombo) + Loc.T("results.stats2", f.UltsUsed, f.Parries);
                 }
                 string me = m.NameOf(m.LocalPlayer) ?? "";
                 resRewardsHead = me.Length > 0 ? Loc.T("results.rewards_named", ChibiSocialRules.BaseName(me)) : m.Online ? Loc.T("results.rewards_your") : Loc.T("results.rewards_p1");
@@ -743,7 +724,7 @@ namespace ChibiClash
 
             var fig = new Rect(r.x + 14f, r.y + 36f, 120f, 150f);
             Gui.Rect(fig, new Color(0f, 0.1f, 0.15f, 0.5f));
-            Gui.Skeleton(fig, SimulatedPoseSource.TemplateCached(def.ultGesture, false), new Color(0.5f, 1f, 1f, 0.6f + 0.4f * pulse), 3f);
+            Gui.Skeleton(fig, SimulatedPoseSource.TemplateCached(def.ultGesture), new Color(0.5f, 1f, 1f, 0.6f + 0.4f * pulse), 3f);
 
             var info = new Rect(r.x + 144f, r.y + 36f, r.width - 156f, 150f);
             Gui.Text(new Rect(info.x, info.y, info.width, 44f), ClassDef.GestureName(def.ultGesture), 17, Gui.Paper);
@@ -757,7 +738,7 @@ namespace ChibiClash
                 Gui.Frame(c, state, 4f, ring * 0.5f);
                 Gui.Display(new Rect(info.x, info.y + 52f, info.width, 60f), Digits[n], 46, state, TextAnchor.MiddleCenter, 0.1f);
                 var tr = m.Tracker(i);
-                if (tr != null) Gui.Text(new Rect(info.x, info.y + 118f, info.width, 30f), tr.IsLive ? Loc.T("hud.do_pose") : simKey[i], 11, Gui.Muted);
+                if (tr != null) Gui.Text(new Rect(info.x, info.y + 118f, info.width, 30f), simKey[i], 11, Gui.Muted);
             }
             else
             {
@@ -805,7 +786,6 @@ namespace ChibiClash
         const float PanelInset = 16f, PanelTop = 14f, PanelW = 440f, PanelH = 130f, PanelSkew = 0.12f, PanelShadow = 5f;
         const float TimerTop = 12f, TimerW = 124f, TimerH = 72f, TimerSkew = 0.15f, TimerShadow = 4f;
         const float TrainTop = 92f, TrainW = 300f, TrainH = 62f, TrainSkew = 0.12f, TrainShadow = 4f;
-        const float CvW = 230f, CvH = 172f, CvFromBottom = 196f;
 
         // Name tag (above the fighter's body centre) and its pointer.
         const float TagLiftWorld = 1.25f, TagLift = 24f, TagH = 18f, TagPadX = 16f, TagSkew = 0.3f;
@@ -993,15 +973,13 @@ namespace ChibiClash
         static Rect TimerRect() => new Rect(Gui.W * 0.5f - TimerW * 0.5f, TimerTop, TimerW, TimerH);
         static Rect TrainingRect() => new Rect(Gui.W * 0.5f - TrainW * 0.5f, TrainTop, TrainW, TrainH);
         /// <summary>3-4 fighters: the player panels run along the bottom, so the camera panels move to the free top corners.</summary>
-        static bool cvTop;
 
-        static Rect CvRect(int i) => new Rect(i == 0 ? PanelInset : Gui.W - PanelInset - CvW, cvTop ? PanelTop : Gui.H - CvFromBottom, CvW, CvH);
 
         /// <summary>
         /// Once per OnGUI pass, before any world label: the screen extents of this frame's HUD plates (player panels,
         /// timer, training readout, camera panels) and the safe area under the top band that labels may use.
         /// </summary>
-        static void BuildPlates(ChibiMatch m, bool cvOverlay)
+        static void BuildPlates(ChibiMatch m)
         {
             int n = 0;
             if (m.PlayerCount <= 2)
@@ -1011,9 +989,6 @@ namespace ChibiClash
             }
             labelBlockers[n++] = HudLabelLayout.SkewedPlate(TimerRect(), TimerSkew, TimerShadow);
             if (m.Config.training) labelBlockers[n++] = HudLabelLayout.SkewedPlate(TrainingRect(), TrainSkew, TrainShadow);
-            if (cvOverlay)
-                for (int i = 0; i < 2; i++)
-                    if (m.Tracker(i) != null) labelBlockers[n++] = CvRect(i);
             plateCount = blockerCount = n;
             float band = HudLabelLayout.BandBottom(labelBlockers, plateCount, Gui.H);
             labelArea = HudLabelLayout.SafeArea(Gui.W, Gui.H, PanelInset, band, LabelGap);
@@ -1130,9 +1105,7 @@ namespace ChibiClash
 
         static void Hints(ChibiMatch m)
         {
-            int me = m.Online ? m.LocalPlayer : 0;
-            var tr = m.Tracker(me);
-            Gui.Text(new Rect(260f, Gui.H - 58f, Gui.W - 520f, 54f), hintText[tr != null && tr.IsLive ? 1 : 0], 11, new Color(1f, 1f, 1f, 0.55f), TextAnchor.LowerCenter, false);
+            Gui.Text(new Rect(260f, Gui.H - 58f, Gui.W - 520f, 54f), hintText[0], 11, new Color(1f, 1f, 1f, 0.55f), TextAnchor.LowerCenter, false);
         }
 
         static string KeyHint(int p)

@@ -54,8 +54,6 @@ namespace ChibiClash
     {
         /// <summary>Editor source folder of every packed asset.</summary>
         public const string ContentRoot = "Assets/ChibiClash/Content";
-        /// <summary>Camera pose model pack.</summary>
-        public const string PosePack = "pose";
         /// <summary>Fight sound pack (everything under Audio/Sfx; the UI sounds stay in Resources/Audio/Ui).</summary>
         public const string SfxPack = "sfx";
         /// <summary>Resource ids of the design stages, in sim order (stage index 3..7).</summary>
@@ -133,7 +131,6 @@ namespace ChibiClash
             l.AddRange(AllStagePacks());
             l.AddRange(AllFontPacks());
             l.Add(SfxPack);
-            l.Add(PosePack);
             return l.ToArray();
         }
 
@@ -176,7 +173,6 @@ namespace ChibiClash
                 string id = Segment(path, 1);
                 return string.IsNullOrEmpty(id) || string.Equals(id, "Fx", StringComparison.OrdinalIgnoreCase) ? null : StagePack(id);
             }
-            if (path.StartsWith("Models/", StringComparison.OrdinalIgnoreCase)) return PosePack;
             if (path.StartsWith("Fonts/", StringComparison.OrdinalIgnoreCase)) return FontPack(Segment(path, 1));   // Latn / *Names: null
             if (string.Equals(path, "Audio/Sfx", StringComparison.OrdinalIgnoreCase) ||
                 path.StartsWith("Audio/Sfx/", StringComparison.OrdinalIgnoreCase)) return SfxPack;

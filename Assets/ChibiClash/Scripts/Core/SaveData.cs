@@ -86,11 +86,7 @@ namespace ChibiClash
     {
         public int matchTime = MatchController.MatchSeconds;   // locked: every match is 180 s
         public int cpuDifficulty = 2;
-        public bool useWebcam;
-        public bool camInit;            // set once the camera has been switched on by default
-        public bool showCvOverlay = true;
         public bool screenShake = true;
-        public bool preMatchCheck = true;
         public bool showStats = true;   // FPS / ping readout (user request 2026-11-27)
     }
 
@@ -255,9 +251,8 @@ namespace ChibiClash
         public void Migrate()
         {
             // 0 -> 1: nothing to move.
-            // 1 -> 2 (2026-12-03): saves from before "camera off by default" had the camera switched on for the player,
-            // not by them. Turn it off once; the player can switch it back on in SETTINGS or TRAINING.
-            if (schemaVersion < 2 && settings != null) settings.useWebcam = false;
+            // 1 -> 2 (2026-12-03): camera setting reset. The camera was removed 2026-12-06; JsonUtility drops the old
+            // camera fields (useWebcam, camInit, showCvOverlay, preMatchCheck) on the next save.
         }
 
         /// <summary>
@@ -280,8 +275,6 @@ namespace ChibiClash
                 profiles = profiles != null ? new List<AccountProfile>(profiles) : new List<AccountProfile>(),
                 language = language ?? "",
             };
-            // Privacy: a player who turned the camera off keeps it off (a fresh Settings would switch it on by default).
-            if (settings != null) { d.settings.useWebcam = settings.useWebcam; d.settings.camInit = settings.camInit; }
             d.Repair();
             d.schemaVersion = SchemaVersion;
             d.Save(store);
@@ -305,9 +298,6 @@ namespace ChibiClash
             coins = Mathf.Clamp(coins, 0, MaxCoins);
             Bindings.Normalize(this);
             settings.matchTime = MatchController.MatchSeconds;   // match length is locked
-            // First launch: the camera starts OFF; the player turns it on in SETTINGS or TRAINING if they want it (user
-            // request 2026-11-29). A choice already saved (camInit) is kept.
-            if (!settings.camInit) { settings.useWebcam = false; settings.camInit = true; }
             settings.cpuDifficulty = Mathf.Clamp(settings.cpuDifficulty, 0, 3);   // indexes the 4 difficulty names
             foreach (var def in ClassDef.All)
             {
@@ -320,7 +310,7 @@ namespace ChibiClash
             AddQuest("combo", "Land 10 full combos", 10, 60);
             AddQuest("ult", "Trigger 3 gesture ultimates", 3, 70);
             AddQuest("parry", "Parry 5 attacks", 5, 50);
-            AddQuest("posture", "Finish a match with 80%+ good posture", 1, 50);
+            quests.RemoveAll(q => q.id == "posture");   // the camera posture quest left with the camera (2026-12-06)
         }
 
         void AddQuest(string id, string desc, int target, int reward)

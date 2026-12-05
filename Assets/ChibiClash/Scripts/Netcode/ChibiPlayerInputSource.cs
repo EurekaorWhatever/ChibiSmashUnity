@@ -73,9 +73,7 @@ namespace ChibiClash.Netcode
         /// <summary>
         /// Same device and gesture source the original game gives player <paramref name="player"/>
         /// (MatchController.SpawnFighter, human branch): <c>new HumanInput(player)</c>, a SimulatedPoseSource driven
-        /// by <see cref="FighterInput.SimulatedGesture"/>/<see cref="FighterInput.Slouching"/>, wrapped in an
-        /// AutoPoseSource that switches to the real camera for P1 when the webcam setting is on and the pose model
-        /// is running. Gesture = tracker.Stable when the telemetry is valid, else None.
+        /// by <see cref="FighterInput.SimulatedGesture"/> (keyboard / gamepad poses; no camera). Gesture = tracker.Stable when the telemetry is valid, else None.
         /// The tracker is ticked inside <see cref="PollRenderFrame"/> with Time.unscaledDeltaTime, as Fighter does.
         /// Held levels of Heavy / Special / Skill1-3 come from the same bindings and pad buttons HumanInput presses.
         /// </summary>
@@ -83,11 +81,7 @@ namespace ChibiClash.Netcode
         public static ChibiPlayerInputSource ForPlayer(int player)
         {
             var input = new HumanInput(player);
-            var sim = new SimulatedPoseSource("P" + (player + 1) + " simulated", () => input.SimulatedGesture, () => input.Slouching);
-            // Looked up once (including inactive: the sim test match deactivates the GameManager).
-            var gm = UnityEngine.Object.FindAnyObjectByType<GameManager>(FindObjectsInactive.Include);
-            Func<bool> wantCamera = () => gm != null && gm.Save != null && gm.Save.settings.useWebcam;
-            var tracker = new GestureTracker(new AutoPoseSource(player, sim, wantCamera));
+            var tracker = new GestureTracker(new SimulatedPoseSource("P" + (player + 1) + " simulated", () => input.SimulatedGesture));
             // A gesture the TelemetryValidator rejects is sent as None: the original ignores it for blocking, poses and
             // the ult (F:261, F:373, F:413). Input-side UX filter only, never a security gate (security review rule 2).
             return new ChibiPlayerInputSource(

@@ -592,50 +592,34 @@ namespace ChibiClash
             TrainingTab(a);
             EndPage();
             if (MenuInput.UsingGamepad) Gui.HintBar(Loc.T("training.hint"), "D-PAD", Loc.T("hint.move"), "A", Loc.T("hint.select"), "B", Loc.T("common.back"), "LB / RB", Loc.T("hint.tabs"));
-            else Gui.HintBar(Loc.T("training.hint"), "1 2 3", Loc.T("training.simulate_pose"), "P", Loc.T("training.slouch"), "SPACE", Loc.T("hint.select"), "ESC", Loc.T("common.back"), "Q / E", Loc.T("hint.tabs"));
+            else Gui.HintBar(Loc.T("training.hint"), "1 2 3", Loc.T("training.simulate_pose"), "SPACE", Loc.T("hint.select"), "ESC", Loc.T("common.back"), "Q / E", Loc.T("hint.tabs"));
         }
 
         void TrainingTab(Rect a)
         {
-            var feed = new Rect(a.x, a.y, 520f, 400f);
-            var st = menuTracker.Stable != Gesture.None ? Gui.Green : Gui.Gold;
-            Gui.CvPanel(feed, menuTracker, st, Save.settings.useWebcam, Loc.T("training.cv_setup_source", menuTracker.Source.Name));
-
-            var p = new Rect(a.x + 545f, a.y, a.width - 545f, a.height);
+            var p = new Rect(a.x, a.y, a.width, 400f);
             Gui.Box(p, Gui.P2);
             float x = p.x + 20f, w = p.width - 40f, y = p.y + 14f;
             Gui.Display(new Rect(x, y, w, 30f), Loc.T("training.cv"), 26, Gui.Paper, TextAnchor.MiddleLeft, 0.18f);
             y += 36f;
-            string status = Loc.T("training.status", Save.settings.useWebcam ? WebcamFeed.Status : Loc.T("training.off"), menuPose.Status(),
-                                  menuTracker.Stable == Gesture.None ? Loc.T("training.none") : ClassDef.GestureName(menuTracker.Stable)) +
-                            Loc.T("training.status_posture", Mathf.RoundToInt(menuTracker.Posture * 100f), menuTracker.Validator.Reason);
-            Gui.Text(new Rect(x, y, w, 70f), status, 13, Gui.Paper, TextAnchor.UpperLeft, false);
-            y += 78f;
-
-            Gui.Text(new Rect(x, y, w, 24f), menuTracker.IsLive ? Loc.T("training.gestures_live") : Loc.T("training.gestures_sim"), 14, Gui.Gold, TextAnchor.MiddleLeft);
+            Gui.Text(new Rect(x, y, w, 24f), Loc.T("training.gestures_sim"), 14, Gui.Gold, TextAnchor.MiddleLeft);
             y += 30f;
             float gw = (w - 20f) / 3f;
             for (int i = 0; i < 3; i++)
             {
-                var g = new Rect(x + i * (gw + 10f), y, gw, 190f);
+                var g = new Rect(x + i * (gw + 10f), y, gw, 250f);
                 bool active = menuTracker.Stable == TrainingGestures[i];
                 Gui.Rect(g, active ? new Color(0.1f, 0.35f, 0.25f, 0.9f) : Gui.PanelLight);
                 Gui.Frame(g, active ? Gui.Green : Gui.Steel, 2f);
                 if (active) Gui.Rect(new Rect(g.x, g.y, g.width, 3f), Gui.Green);
-                Gui.Skeleton(new Rect(g.x + gw * 0.5f - 50f, g.y + 8f, 100f, 110f), SimulatedPoseSource.TemplateCached(TrainingGestures[i], false), active ? Gui.Green : Gui.P2, 2.5f);
-                Gui.Text(new Rect(g.x, g.y + 120f, gw, 22f), "[" + (i + 1) + "] " + ClassDef.GestureName(TrainingGestures[i]), 13, Gui.Paper);
-                Gui.Text(new Rect(g.x + 6f, g.y + 144f, gw - 12f, 40f), Loc.T(TrainingUses[i]), 11, Gui.Muted, TextAnchor.UpperCenter, false);
+                Gui.Skeleton(new Rect(g.x + gw * 0.5f - 70f, g.y + 10f, 140f, 160f), SimulatedPoseSource.TemplateCached(TrainingGestures[i]), active ? Gui.Green : Gui.P2, 3f);
+                Gui.Text(new Rect(g.x, g.y + 180f, gw, 22f), "[" + (i + 1) + "] " + ClassDef.GestureName(TrainingGestures[i]), 13, Gui.Paper);
+                Gui.Text(new Rect(g.x + 6f, g.y + 204f, gw - 12f, 40f), Loc.T(TrainingUses[i]), 11, Gui.Muted, TextAnchor.UpperCenter, false);
             }
             y += 205f;
 
-            if (Gui.Button(new Rect(a.x, a.y + 415f, 250f, 48f), Save.settings.useWebcam ? Loc.T("training.camera_on") : Loc.T("training.camera_off"), Gui.P2, 16, true, Save.settings.useWebcam))
-            {
-                Save.settings.useWebcam = !Save.settings.useWebcam;
-                WebcamFeed.SetEnabled(Save.settings.useWebcam);
-                Save.Save();
-            }
             Gui.PreferNext();
-            if (Gui.Button(new Rect(a.x + 270f, a.y + 415f, 250f, 48f), Loc.T("training.practice_dummy"), Gui.Gold, 16))
+            if (Gui.Button(new Rect(a.x, a.y + 415f, 250f, 48f), Loc.T("training.practice_dummy"), Gui.Gold, 16))
                 BeginSelect(true, true);
         }
 
@@ -758,9 +742,6 @@ namespace ChibiClash
             Gui.Text(new Rect(x + 220f, y, 350f, 40f), Loc.T("settings.match_time_value", MatchController.MatchSeconds), 16, Gui.Paper, TextAnchor.MiddleLeft);
             y += 50f;
 
-            if (Toggle(x, ref y, Loc.T("settings.camera_tracking"), ref s.useWebcam)) WebcamFeed.SetEnabled(s.useWebcam);
-            Toggle(x, ref y, Loc.T("settings.cv_overlay"), ref s.showCvOverlay);
-            Toggle(x, ref y, Loc.T("settings.precheck"), ref s.preMatchCheck);
             Toggle(x, ref y, Loc.T("settings.screen_shake"), ref s.screenShake);
             Toggle(x, ref y, Loc.T("settings.show_stats"), ref s.showStats);
 
@@ -780,7 +761,6 @@ namespace ChibiClash
                     resetProfileArmedUntil = 0f;
                     Save = Save.ResetProgress(PlayerPrefsSaveStore.Instance);
                     Bindings.Data = Save;
-                    WebcamFeed.SetEnabled(Save.settings.useWebcam);
                     Toast(Loc.T("settings.profile_reset"));
                 }
                 else if (!profileArmed) { resetProfileArmedUntil = Time.unscaledTime + ResetArmSeconds; UiSound.Confirm(); }

@@ -20,13 +20,12 @@ namespace ChibiClash.Tests
 
         static SaveData Fresh() => SaveData.Load(new MemoryStore());
 
-        static MatchStatsForRewards Stats(bool won = false, bool lost = false, bool pve = false, float posture = 0f,
-                                          int combos = 0, int ults = 0, int parries = 0, bool training = false,
-                                          bool tracked = true) =>
+        static MatchStatsForRewards Stats(bool won = false, bool lost = false, bool pve = false,
+                                          int combos = 0, int ults = 0, int parries = 0, bool training = false) =>
             new MatchStatsForRewards
             {
-                Won = won, Lost = lost, Pve = pve, PostureAverage = posture, CombosLanded = combos, UltsUsed = ults,
-                Parries = parries, Training = training, PostureTracked = tracked,
+                Won = won, Lost = lost, Pve = pve, CombosLanded = combos, UltsUsed = ults,
+                Parries = parries, Training = training,
             };
 
         [TestCase(true, true, 50)]
@@ -41,15 +40,6 @@ namespace ChibiClash.Tests
             int earned = MatchRewards.Award(save, Stats(won: won, lost: !won, pve: pve), log);
             Assert.AreEqual(expected, earned - QuestCoins(log), "match coins (MC:204)");
             Assert.AreEqual(before + earned, save.coins);
-        }
-
-        [Test]
-        public void PostureCoins_RoundPostureTimes30()
-        {
-            var save = Fresh();
-            var log = new List<string>();
-            int earned = MatchRewards.Award(save, Stats(lost: true, posture: 0.5f), log);
-            Assert.AreEqual(15 + 15, earned - QuestCoins(log), "15 match + round(0.5 x 30) = 15 posture (MC:208-211)");
         }
 
         [Test]
@@ -83,8 +73,8 @@ namespace ChibiClash.Tests
             var save = Fresh();
             int Total(Quest q) => q.completions * q.target + q.progress;   // progress wraps on completion (SaveData.Progress)
             var before = save.quests.ToDictionary(q => q.id, Total);
-            MatchRewards.Award(save, Stats(won: true, pve: true, posture: 0.9f, combos: 2, ults: 1, parries: 3), new List<string>());
-            var expected = new Dictionary<string, int> { { "win", 1 }, { "pve", 1 }, { "posture", 1 }, { "combo", 2 }, { "ult", 1 }, { "parry", 3 } };
+            MatchRewards.Award(save, Stats(won: true, pve: true, combos: 2, ults: 1, parries: 3), new List<string>());
+            var expected = new Dictionary<string, int> { { "win", 1 }, { "pve", 1 }, { "combo", 2 }, { "ult", 1 }, { "parry", 3 } };
             int checkedCount = 0;
             foreach (var q in save.quests)
             {
@@ -135,27 +125,13 @@ namespace ChibiClash.Tests
         // ------------------------------------------------------------------ camera off (user report 2026-11-26)
 
         [Test]
-        public void CameraOff_NoPostureCoinsAndNoPostureQuest()
+        public void NoCamera_OnlyMatchCoins_AndNoPostureQuest()
         {
             var save = Fresh();
             var log = new List<string>();
-            var q = save.quests.Find(x => x != null && x.id == "posture");
-            Assert.IsNotNull(q, "precondition: the profile has the posture quest");
-            int before = q.progress, doneBefore = q.completions;
-            int earned = MatchRewards.Award(save, Stats(lost: true, posture: 1f, tracked: false), log);
-            Assert.AreEqual(15, earned - QuestCoins(log), "only the 15 match coins: posture was never measured");
-            Assert.AreEqual(before, q.progress, "the posture quest needs the camera");
-            Assert.AreEqual(doneBefore, q.completions);
-        }
-
-        [Test]
-        public void SimulatedPose_IsNeverSampledAsPosture()
-        {
-            // The keyboard simulator always stands upright; it must not count as good posture.
-            var tracker = new GestureTracker(new SimulatedPoseSource("sim", () => Gesture.None));
-            for (int i = 0; i < 60; i++) { tracker.Tick(1f / 60f); tracker.SamplePosture(1f / 60f); }
-            Assert.IsFalse(tracker.PostureSampled);
-            Assert.AreEqual(0f, tracker.PostureAverage);
+            Assert.IsNull(save.quests.Find(x => x != null && x.id == "posture"), "the camera posture quest was removed");
+            int earned = MatchRewards.Award(save, Stats(lost: true), log);
+            Assert.AreEqual(15, earned - QuestCoins(log), "only the 15 match coins");
         }
     }
 }

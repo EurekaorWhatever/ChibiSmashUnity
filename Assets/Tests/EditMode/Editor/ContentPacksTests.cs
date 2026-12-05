@@ -21,7 +21,7 @@ namespace ChibiClash.Tests
         [TestCase("Animations/Taro/clips", "anim_taro")]
         [TestCase("Stages/Mountain/Full", "stage_mountain")]
         [TestCase("Stages/BirdLair/Haz_BirdSwipe", "stage_birdlair")]
-        [TestCase("Models/movenet_lightning", "pose")]
+        [TestCase("Models/movenet_lightning", null)]   // the camera pose model was removed 2026-12-06
         [TestCase("Audio/Sfx/kaia_swish_01", "sfx")]
         [TestCase("Audio/Sfx", "sfx")]
         [TestCase("Fonts/Hans/NotoSansSC-Regular", "fonts_hans")]
@@ -96,7 +96,6 @@ namespace ChibiClash.Tests
                 Assert.IsNotNull(full, id + " Full");
                 if (full != null) Resources.UnloadAsset(full);
             }
-            Assert.IsNotNull(ContentPacks.Load<Object>("Models/movenet_lightning"));
             Assert.Greater(ContentPacks.LoadAll<AudioClip>("Audio/Sfx").Length, 250);
             Assert.Greater(ContentPacks.LoadAll<TextAsset>("Animations/Kaia").Length, 0);
             Assert.IsNotNull(ContentPacks.Load<Texture2D>("Stages/Fx/AtmosAtlas"), "Resources fall-through");
@@ -157,7 +156,6 @@ namespace ChibiClash.Tests
             CollectionAssert.IsSubsetOf(ContentPacks.AllFighterPacks(), p);
             CollectionAssert.IsSubsetOf(ContentPacks.AllStagePacks(), p);
             CollectionAssert.Contains(p, ContentPacks.SfxPack);
-            CollectionAssert.DoesNotContain(p, ContentPacks.PosePack);
         }
 
         [Test]

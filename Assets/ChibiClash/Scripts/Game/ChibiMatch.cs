@@ -9,7 +9,7 @@ namespace ChibiClash
     /// One match of the shipped game, run by the deterministic simulation (decision Q1: one version of the game). It replaces
     /// MatchController in the menu flow for all three modes: local versus / vs CPU / training run a <see cref="ChibiLocalLoop"/>
     /// (CPU slots are <see cref="ChibiCpuInputSource"/>s), online runs a <see cref="ChibiOnlineMatchRunner"/>. Drawing is
-    /// <see cref="ChibiSimView"/> + <see cref="Hud"/>; this component only wires them, samples posture (local, never in the
+    /// <see cref="ChibiSimView"/> + <see cref="Hud"/>; this component only wires them, awards rewards (local, never in the
     /// sim) and awards rewards once when the match ends (MC:195-225 via <see cref="MatchRewards"/>).
     /// </summary>
     public sealed class ChibiMatch : MonoBehaviour
@@ -381,9 +381,6 @@ namespace ChibiClash
             if (_muteUntil >= 0f && Time.unscaledTime >= _muteUntil) { _muteUntil = -1f; ApplyMute(); }
             var s = State;
             if (s == null) return;
-            // Posture is sampled for local human fighters while running, scaled dt (MC:150); never part of the sim.
-            if (s.Running && !Paused)
-                for (int i = 0; i < _human.Length; i++) Tracker(i)?.SamplePosture(Time.deltaTime);
 
             if (Finished && !_awarded)
             {
@@ -454,7 +451,6 @@ namespace ChibiClash
                 }
             }
             var me = State.F[LocalPlayer];
-            var tracker = Tracker(LocalPlayer);
             var stats = new MatchStatsForRewards
             {
                 Won = WonLocal,
@@ -462,8 +458,6 @@ namespace ChibiClash
                 Pve = Config.pve && !Online,
                 Training = Config.training,
                 CombosLanded = me.CombosLanded, UltsUsed = me.UltsUsed, Parries = me.Parries,
-                PostureAverage = tracker != null ? tracker.PostureAverage : 0f,
-                PostureTracked = tracker != null && tracker.PostureSampled,
             };
             CoinsEarned = MatchRewards.Award(GM.Save, stats, RewardLog);
             GM.Save.Save();

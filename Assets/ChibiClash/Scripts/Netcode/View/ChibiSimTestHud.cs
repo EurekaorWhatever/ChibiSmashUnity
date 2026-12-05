@@ -87,7 +87,7 @@ namespace ChibiClash.Netcode
                 // Bit 15 is the Special button since protocol 3 (the self-reported PoseVerified hint was retired), so the
                 // "camera verified" tick comes from the LOCAL tracker of player 1 only, never from the packet.
                 var tr = p == 0 ? ChibiSimTestMatch.P1Input?.Tracker : null;
-                _verified[p] = tr != null && tr.IsLive && tr.TelemetryValid;
+                _verified[p] = false;   // no camera since 2026-12-06: nothing to verify
                 _gestureSeen[p] = now;
             }
         }

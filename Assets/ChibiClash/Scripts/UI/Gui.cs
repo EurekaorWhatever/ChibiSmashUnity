@@ -807,49 +807,6 @@ namespace ChibiClash
             Frame(r, def.color, 3f, s * 0.5f);
         }
 
-        /// <summary>Camera feed panel with tracked skeleton, posture and telemetry readouts (GDD 5).</summary>
-        static readonly string[] PostureText = new string[202];
-        static int postureVersion = -1;   // Loc.Version the cache was built for
-
-        public static void CvPanel(Rect r, GestureTracker tracker, Color stateColor, bool showFeed, string title)
-        {
-            Rect(r, new Color(0.02f, 0.03f, 0.06f, 0.9f));
-            var feed = new Rect(r.x + 4f, r.y + 22f, r.width - 8f, r.height - 44f);
-            if (showFeed && WebcamFeed.Running)
-            {
-                var mirror = new Rect(1f, 0f, -1f, 1f);
-                if (!WebUiLayer.Picture(feed, WebcamFeed.Texture, mirror, Color.white)) GUI.DrawTextureWithTexCoords(feed, WebcamFeed.Texture, mirror);
-            }
-            else
-            {
-                Rect(feed, new Color(0.05f, 0.09f, 0.16f));
-                for (float y = feed.y; y < feed.yMax; y += 6f) Rect(new Rect(feed.x, y, feed.width, 1f), new Color(0.3f, 0.6f, 1f, 0.05f));
-            }
-
-            if (tracker != null && tracker.Source.HasPose) Skeleton(feed, tracker.Source.Current, new Color(0.3f, 1f, 0.6f), 3f);
-
-            Frame(r, stateColor, 3f);
-            Rect(new Rect(r.x, r.y, r.width, 20f), new Color(stateColor.r, stateColor.g, stateColor.b, 0.25f));
-            Text(new Rect(r.x + 8f, r.y + 1f, r.width - 16f, 20f), title, 12, Paper, TextAnchor.MiddleLeft);
-            if (tracker == null) return;
-            var g = tracker.Stable == Gesture.None ? "-" : ClassDef.GestureName(tracker.Stable);
-            Text(new Rect(r.x + 8f, r.y + 1f, r.width - 16f, 20f), g, 12, Accent2, TextAnchor.MiddleRight);
-            if (!tracker.PostureLive)
-            {
-                // No live camera body: posture is not measured (never shown as good).
-                Text(new Rect(r.x + 8f, r.yMax - 21f, r.width - 16f, 20f), Loc.T(tracker.IsLive ? "cv.posture_no_body" : "cv.posture_off"), 11, Muted, TextAnchor.MiddleLeft);
-                return;
-            }
-            float posture = tracker.Posture;
-            var pc = posture >= 0.6f ? Green : Yellow;
-            int pp = Mathf.Clamp(Mathf.RoundToInt(posture * 100f), 0, 100);
-            int pk = pp * 2 + (posture < 0.6f ? 1 : 0);
-            if (postureVersion != Loc.Version) { System.Array.Clear(PostureText, 0, PostureText.Length); postureVersion = Loc.Version; }
-            string pt = PostureText[pk] ?? (PostureText[pk] = posture < 0.6f ? Loc.T("cv.posture_low", pp) : Loc.T("cv.posture", pp));   // cached (perf audit P4)
-            Text(new Rect(r.x + 8f, r.yMax - 21f, r.width - 16f, 20f), pt, 11, pc, TextAnchor.MiddleLeft);
-            Text(new Rect(r.x + 8f, r.yMax - 21f, r.width - 16f, 20f), tracker.TelemetryValid ? Loc.T("cv.telemetry_ok") : tracker.Validator.Reason, 11, tracker.TelemetryValid ? Muted : Red, TextAnchor.MiddleRight);
-        }
-
         public static void Skeleton(Rect area, PoseFrame f, Color c, float width)
         {
             Vector2 P(int i)

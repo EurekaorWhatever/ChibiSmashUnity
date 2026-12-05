@@ -42,7 +42,7 @@ namespace ChibiClash
         }
     }
 
-    /// <summary>Anything that produces body landmarks: the MoveNet camera tracker, or the built-in simulator.</summary>
+    /// <summary>Anything that produces body landmarks: the keyboard / gamepad pose simulator (the camera tracker was removed 2026-12-06).</summary>
     public interface IPoseSource
     {
         string Name { get; }
@@ -103,20 +103,6 @@ namespace ChibiClash
             bool level = Mathf.Abs(w.y - s.y) < 0.4f * sw;
             return straight && extended && level;
         }
-
-        /// <summary>0..1: level shoulders, head upright above the shoulders, not leaning sideways.</summary>
-        public static float PostureScore(PoseFrame f)
-        {
-            float ax = f.aspect > 0f ? f.aspect : 1f;
-            var p = f.p;
-            Vector3 ls = p[PoseFrame.LShoulder], rs = p[PoseFrame.RShoulder], nose = p[PoseFrame.Nose];
-            float sw = Mathf.Abs(rs.x - ls.x) * ax;
-            if (sw < 0.02f) return 0f;
-            float tilt = Mathf.Abs(ls.y - rs.y) / sw;
-            float neck = (nose.y - (ls.y + rs.y) * 0.5f) / sw;
-            float lateral = Mathf.Abs(nose.x - (ls.x + rs.x) * 0.5f) * ax / sw;
-            return Mathf.Clamp01(1f - tilt * 2.5f) * Mathf.Clamp01((neck - 0.2f) / 0.45f) * Mathf.Clamp01(1f - lateral * 1.5f);
-        }
     }
 
     /// <summary>
@@ -159,7 +145,7 @@ namespace ChibiClash
         }
     }
 
-    /// <summary>Per-player CV state: stable gesture detection, telemetry validation and posture tracking.</summary>
+    /// <summary>Per-player pose state: stable gesture detection and telemetry validation (keyboard / gamepad poses).</summary>
     public class GestureTracker
     {
         public readonly IPoseSource Source;
@@ -169,27 +155,11 @@ namespace ChibiClash
         public Gesture Stable { get; private set; }
         public float StableTime { get; private set; }
         public Gesture JustStarted { get; private set; }
-        public float Posture { get; private set; } = 1f;
         public bool TelemetryValid => Validator.Valid;
-        /// <summary>True when a real camera is feeding this tracker (as opposed to the keyboard simulator).</summary>
-        public bool IsLive => Source is AutoPoseSource a && a.UsingReal;
 
         Gesture candidate;
         float candidateTime;
-        float postureSum, postureTime;
         int lastSample = -1;
-
-        /// <summary>
-        /// Fraction 0..1 of the sampled match time with good posture. 0 when nothing was sampled: posture is measured only
-        /// from the live camera, so playing with the camera off never counts as good posture (user report 2026-11-26).
-        /// </summary>
-        public float PostureAverage => PostureSampled ? postureSum / postureTime : 0f;
-        /// <summary>True once posture was measured from the live camera this match (see <see cref="SamplePosture"/>).</summary>
-        public bool PostureSampled => postureTime >= MinPostureSeconds;
-        /// <summary>Camera time needed before a posture score counts (a moment in view is not a match's posture).</summary>
-        public const float MinPostureSeconds = 3f;
-        /// <summary>The camera is live and sees a body right now, so <see cref="Posture"/> is a real measurement.</summary>
-        public bool PostureLive => IsLive && Source.HasPose;
 
         public GestureTracker(IPoseSource source) { Source = source; }
 
@@ -206,7 +176,6 @@ namespace ChibiClash
                 Validator.Push(f, Source.SampleDt);
             }
             Raw = GestureClassifier.Classify(f);
-            Posture = GestureClassifier.PostureScore(f);
 
             if (Raw == candidate) candidateTime += dt;
             else { candidate = Raw; candidateTime = 0f; }
@@ -219,26 +188,12 @@ namespace ChibiClash
             }
             StableTime += dt;
         }
-
-        /// <summary>
-        /// Add <paramref name="dt"/> of match time to the posture average, only while the live camera sees the player.
-        /// The keyboard simulator always stands upright, so counting it would hand out "good posture" with the camera off.
-        /// </summary>
-        public void SamplePosture(float dt)
-        {
-            if (!PostureLive) return;
-            postureSum += (Posture >= 0.6f ? 1f : 0f) * dt;
-            postureTime += dt;
-        }
-
-        public void ResetPosture() { postureSum = 0f; postureTime = 0f; }
     }
 
     /// <summary>Stand-in landmark source that animates a skeleton toward gesture templates (keyboard-driven).</summary>
     public class SimulatedPoseSource : IPoseSource
     {
         readonly Func<Gesture> target;
-        readonly Func<bool> slouch;
         PoseFrame current;
         readonly Vector3[] goal = new Vector3[PoseFrame.Count];    // this tick's target joints, reused (perf fix B)
 
@@ -248,17 +203,16 @@ namespace ChibiClash
         public int SampleId { get; private set; }
         public float SampleDt { get; private set; } = 1f / 60f;
 
-        public SimulatedPoseSource(string name, Func<Gesture> target, Func<bool> slouch = null)
+        public SimulatedPoseSource(string name, Func<Gesture> target)
         {
             Name = name;
             this.target = target;
-            this.slouch = slouch;
-            current = Template(Gesture.None, false);
+            current = Template(Gesture.None);
         }
 
         public void Tick(float dt)
         {
-            FillTemplate(goal, target(), slouch != null && slouch());
+            FillTemplate(goal, target());
             float k = 1f - Mathf.Exp(-dt * 14f);
             for (int i = 0; i < PoseFrame.Count; i++)
             {
@@ -271,32 +225,32 @@ namespace ChibiClash
             SampleDt = Mathf.Max(dt, 1e-3f);
         }
 
-        static readonly PoseFrame[] cachedTemplates = new PoseFrame[8];   // (gesture, slouched)
+        static readonly PoseFrame[] cachedTemplates = new PoseFrame[4];   // one per gesture
 
         /// <summary>
-        /// A shared template for DRAWING (Gui.Skeleton in the HUD and training menu): built once per (gesture, slouched)
+        /// A shared template for DRAWING (Gui.Skeleton in the HUD and training menu): built once per gesture
         /// and reused, so drawing it every frame allocates nothing. Never modify the returned joints. Use
         /// <see cref="Template"/> for a private copy.
         /// </summary>
-        /// <example><code>Gui.Skeleton(rect, SimulatedPoseSource.TemplateCached(Gesture.RaiseHands, false), color, 3f);</code></example>
-        public static PoseFrame TemplateCached(Gesture g, bool slouched)
+        /// <example><code>Gui.Skeleton(rect, SimulatedPoseSource.TemplateCached(Gesture.RaiseHands), color, 3f);</code></example>
+        public static PoseFrame TemplateCached(Gesture g)
         {
-            int k = (int)g * 2 + (slouched ? 1 : 0);
-            if (k < 0 || k >= cachedTemplates.Length) return Template(g, slouched);
-            if (cachedTemplates[k].p == null) cachedTemplates[k] = Template(g, slouched);
+            int k = (int)g;
+            if (k < 0 || k >= cachedTemplates.Length) return Template(g);
+            if (cachedTemplates[k].p == null) cachedTemplates[k] = Template(g);
             return cachedTemplates[k];
         }
 
         /// <summary>A new frame holding the joint template of <paramref name="g"/> (allocates; see <see cref="TemplateCached"/>).</summary>
-        public static PoseFrame Template(Gesture g, bool slouched)
+        public static PoseFrame Template(Gesture g)
         {
             var p = new Vector3[PoseFrame.Count];
-            FillTemplate(p, g, slouched);
+            FillTemplate(p, g);
             return new PoseFrame { p = p, confidence = 0.95f, aspect = 1f };
         }
 
         /// <summary>Write the joint template of <paramref name="g"/> into <paramref name="p"/> (length PoseFrame.Count), no allocation.</summary>
-        public static void FillTemplate(Vector3[] p, Gesture g, bool slouched)
+        public static void FillTemplate(Vector3[] p, Gesture g)
         {
             p[PoseFrame.Nose] = new Vector3(0.5f, 0.72f, 0f);
             p[PoseFrame.LShoulder] = new Vector3(0.4f, 0.58f, 0f);
@@ -327,78 +281,7 @@ namespace ChibiClash
                     p[PoseFrame.RWrist] = new Vector3(0.63f, 0.9f, 0f);
                     break;
             }
-
-            if (slouched)
-            {
-                p[PoseFrame.Nose] = new Vector3(0.46f, 0.63f, -0.05f);
-                p[PoseFrame.LShoulder] += new Vector3(0f, 0.02f, 0f);
-                p[PoseFrame.RShoulder] += new Vector3(0f, -0.02f, 0f);
-            }
         }
     }
 
-    /// <summary>The player's webcam (WebCamTexture) for the on-screen overlay, the lighting check and pose tracking.</summary>
-    public static class WebcamFeed
-    {
-        static WebCamTexture tex;
-        static Color32[] buffer;
-        static float lastSample = -10f;
-        static float brightness = -1f;
-        static float startedAt;
-
-        public static WebCamTexture Texture => tex;
-        public static bool Running => tex != null && tex.isPlaying && tex.width > 16;
-
-        /// <summary>Human-readable state for the UI.</summary>
-        public static string Status
-        {
-            get
-            {
-                if (WebCamTexture.devices.Length == 0) return Loc.T("cam.none");
-                if (tex == null) return Loc.T("cam.off");
-                if (!tex.isPlaying) return Loc.T("cam.starting");
-                if (tex.width <= 16) return Time.unscaledTime - startedAt > 4f
-                        ? Loc.T("cam.waiting_frames")
-                        : Loc.T("cam.starting");
-                return Loc.T("cam.live", tex.width, tex.height);
-            }
-        }
-
-        public static void SetEnabled(bool on)
-        {
-            if (on && tex == null)
-            {
-                if (WebCamTexture.devices.Length == 0) { Debug.Log("ChibiClash: no webcam found"); return; }
-                tex = new WebCamTexture(WebCamTexture.devices[0].name, 640, 480, 30);
-                tex.Play();
-                startedAt = Time.unscaledTime;
-            }
-            else if (!on && tex != null)
-            {
-                tex.Stop();
-                UnityEngine.Object.Destroy(tex);
-                tex = null;
-            }
-        }
-
-        /// <summary>Average luminance 0..1 of the camera image, or -1 if no camera.</summary>
-        public static float Brightness()
-        {
-            if (!Running) return -1f;
-            if (Time.unscaledTime - lastSample < 0.5f) return brightness;
-            lastSample = Time.unscaledTime;
-            if (buffer == null || buffer.Length != tex.width * tex.height) buffer = new Color32[tex.width * tex.height];
-            tex.GetPixels32(buffer);
-            long sum = 0;
-            int n = 0;
-            for (int i = 0; i < buffer.Length; i += 97)
-            {
-                var c = buffer[i];
-                sum += (c.r * 299 + c.g * 587 + c.b * 114) / 1000;
-                n++;
-            }
-            brightness = n > 0 ? sum / (n * 255f) : -1f;
-            return brightness;
-        }
-    }
 }

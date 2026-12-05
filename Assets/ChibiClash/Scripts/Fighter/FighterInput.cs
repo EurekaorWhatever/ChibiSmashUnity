@@ -24,7 +24,6 @@ namespace ChibiClash
 
         /// <summary>Gesture held on the simulated camera (keyboard/d-pad stand-in for real poses).</summary>
         public abstract Gesture SimulatedGesture { get; }
-        public virtual bool Slouching => false;
     }
 
     /// <summary>
@@ -35,18 +34,14 @@ namespace ChibiClash
     /// ultimate (numpad also works).
     /// Gamepad: stick move/aim, A jump, X light, Y heavy, B special, RT block, L3 dash, LB/RB/LT skills, R3 ultimate (Start pauses),
     /// d-pad poses (down cross, right/left punch, up raise).
-    /// Simulated camera poses (only when no real camera tracking): P1 keys 1/2/3, P2 keys 8/9/0; P / - toggle slouch.
+    /// Ultimate poses: P1 keys 1/2/3, P2 keys 8/9/0.
     /// </summary>
     public class HumanInput : FighterInput
     {
         readonly int player;
-        bool slouch;
-
         public HumanInput(int player) { this.player = player; }
 
         Gamepad Pad => player < Gamepad.all.Count ? Gamepad.all[player] : null;
-
-        public override bool Slouching => slouch;
 
         // Bindings can be keys or mouse buttons; Bindings resolves either.
         bool Held(Keyboard kb, BindAction a) => Bindings.Held(player, a);
@@ -73,11 +68,7 @@ namespace ChibiClash
                 Skill[2] = Pressed(kb, BindAction.Skill3);
                 Ult = Pressed(kb, BindAction.Ultimate);
 
-                if (player == 0)
-                {
-                    if (kb.pKey.wasPressedThisFrame) slouch = !slouch;
-                }
-                else
+                if (player != 0)
                 {
                     Light |= kb.numpad1Key.wasPressedThisFrame;
                     Heavy |= kb.numpad2Key.wasPressedThisFrame;
@@ -88,7 +79,6 @@ namespace ChibiClash
                     Skill[2] |= kb.numpad6Key.wasPressedThisFrame;
                     Ult |= kb.numpadEnterKey.wasPressedThisFrame;
                     Special |= kb.numpadPlusKey.wasPressedThisFrame;
-                    if (kb.minusKey.wasPressedThisFrame) slouch = !slouch;
                 }
             }
 

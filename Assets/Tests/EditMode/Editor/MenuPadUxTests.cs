@@ -131,8 +131,8 @@ namespace ChibiClash.Tests
         }
 
         [TestCase("Digit1")] [TestCase("Digit3")] [TestCase("Digit8")] [TestCase("Digit0")]
-        [TestCase("Numpad7")] [TestCase("Numpad9")] [TestCase("P")] [TestCase("Minus")]
-        public void Set_PoseOrPostureKey_IsRefused(string key)
+        [TestCase("Numpad7")] [TestCase("Numpad9")]
+        public void Set_PoseKey_IsRefused(string key)
         {
             string before = Bindings.Get(1, BindAction.Light);
             Assert.IsTrue(Bindings.IsReserved(key));
@@ -204,25 +204,6 @@ namespace ChibiClash.Tests
             var reloaded = SaveData.Load(_store);
             Assert.AreEqual("Kira_7", reloaded.playerName, "the reset profile was written to the store");
             Assert.AreEqual(new SaveData().coins, reloaded.coins);
-        }
-
-        [Test]
-        public void FirstLaunch_CameraStartsOff_AndAChoiceIsKept()
-        {
-            var d = SaveData.Load(_store);                              // fresh store = first launch
-            Assert.IsFalse(d.settings.useWebcam, "a new player starts with the camera off (user request 2026-11-29)");
-            d.settings.useWebcam = true;                                // the player turns it on
-            d.Save(_store);
-            Assert.IsTrue(SaveData.Load(_store).settings.useWebcam, "the player's choice is kept on the next launch");
-        }
-
-        [Test]
-        public void ResetProgress_KeepsTheCameraOffWhenThePlayerTurnedItOff()
-        {
-            var d = SaveData.Load(_store);
-            d.settings.useWebcam = false;                               // the player turned it off
-            var r = d.ResetProgress(_store);
-            Assert.IsFalse(r.settings.useWebcam, "a reset must not switch the camera back on");
         }
 
         // ================================================================== item 23: save hardening

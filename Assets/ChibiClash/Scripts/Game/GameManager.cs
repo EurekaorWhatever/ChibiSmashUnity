@@ -18,7 +18,7 @@ namespace ChibiClash
     /// </summary>
     public partial class GameManager : MonoBehaviour
     {
-        enum Page { Loading, Home, Play, PlayStyle, Training, Arcade, Collection, Settings, Select, PreCheck, Match, Rooms, Room, QuickMatch }
+        enum Page { Loading, Home, Play, PlayStyle, Training, Arcade, Collection, Settings, Select, Match, Rooms, Room, QuickMatch }
 
         public SaveData Save { get; private set; }
 
@@ -29,7 +29,6 @@ namespace ChibiClash
 
         HumanInput menuInput;
         GestureTracker menuTracker;
-        AutoPoseSource menuPose;
 
         // key rebinding (Settings)
         bool listening;
@@ -43,9 +42,6 @@ namespace ChibiClash
         int listenPlayer;
         BindAction listenAction;
 
-        float preCheckT;
-        bool lightOk, frameOk;
-        string lightMsg = "", frameMsg = "";
 
         FighterClass armoryClass;
         bool bannerAll = true;
@@ -116,9 +112,7 @@ namespace ChibiClash
             Application.targetFrameRate = Application.platform == RuntimePlatform.WebGLPlayer ? -1
                 : Mathf.Max(60, Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value));
             menuInput = new HumanInput(0);
-            var sim = new SimulatedPoseSource("P1 simulated", () => menuInput.SimulatedGesture, () => menuInput.Slouching);
-            menuPose = new AutoPoseSource(0, sim, () => Save.settings.useWebcam);
-            menuTracker = new GestureTracker(menuPose);
+            menuTracker = new GestureTracker(new SimulatedPoseSource("P1 simulated", () => menuInput.SimulatedGesture));
             rooms = gameObject.AddComponent<Netcode.NetworkRoomManager>();
             rooms.OnConnected += OnRoomConnected;
             rooms.OnGroupConnected += OnRoomGroupConnected;
@@ -145,7 +139,6 @@ namespace ChibiClash
             // Age gate enforced inside both services too, not only by the menu (no side path can start online play).
             rooms.OnlineAllowed = () => PlayerIdentity.OnlineAllowed(Save.ageBand);
             social.OnlineAllowed = () => PlayerIdentity.OnlineAllowed(Save.ageBand);
-            WebcamFeed.SetEnabled(Save.settings.useWebcam);
             ResetCamera();
             account.RestoreOnLaunch(Save.accountId);   // same account on this computer: signed in again silently
             BuildLoadSteps();
@@ -237,7 +230,6 @@ namespace ChibiClash
             menuInput.Tick(null, Time.unscaledDeltaTime);
             menuTracker.Tick(Time.unscaledDeltaTime);
             if (page == Page.Loading) UpdateLoading();
-            if (page == Page.PreCheck) UpdatePreCheck();
             homeSelAnim = Mathf.Lerp(homeSelAnim, homeSel, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 18f));
             stageAnim = Mathf.Lerp(stageAnim, stageTarget, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 14f));
 
@@ -345,7 +337,6 @@ namespace ChibiClash
             switch (page)
             {
                 case Page.Home: OpenExitPrompt(); return;
-                case Page.PreCheck: UiSound.Back(); Go(Page.Select); return;
                 case Page.PlayStyle: UiSound.Back(); Go(Page.Play); return;
                 case Page.Rooms: UiSound.Back(); Go(Page.Play); return;            // MATCHMAKING rooms: back to PLAY
                 case Page.QuickMatch: UiSound.Back(); OpenPlayStyle(); return;     // stops the search (Enter)
@@ -541,7 +532,6 @@ namespace ChibiClash
             foreach (var c in CharacterRoster.All) order.Add(ContentPacks.AnimPack(c.Id));
             order.AddRange(ContentPacks.AllStagePacks());
             order.AddRange(ContentPacks.AllFontPacks());   // the other languages fonts (tiny; a language picked later is Ensured at once)
-            order.Add(ContentPacks.PosePack);   // last: only the camera needs it, but the 'all packs ready' log waits for every pack
             // One pack at a time, in this order: the first fight's art is ready first, and everything an online match
             // needs (fighters, stages, sounds) comes before the fonts and the pose model. Not a foreground Ensure of all
             // online packs here (61e8eaf did that): it started ~75 MB at once, so a first VS AI / local fight waited for
@@ -828,7 +818,6 @@ namespace ChibiClash
             switch (screen)
             {
                 case "select": SetupSelect(true, false, false); Enter(Page.Select); return;
-                case "precheck": SetupSelect(true, false, false); Enter(Page.PreCheck); preCheckT = 0f; return;
                 case "brawl":
                 case "play": Enter(Page.Play); return;
                 case "online":
@@ -1020,36 +1009,7 @@ namespace ChibiClash
         {
             UiSound.Confirm();
             if (arcade) PrepareArcadeRound();
-            if (Save.settings.preMatchCheck && !pending.training)
-                Wipe(Loc.T("precheck.title"), () =>
-                {
-                    Enter(Page.PreCheck);
-                    preCheckT = 0f;
-                });
-            else LaunchMatch();
-        }
-
-        /// <summary>5-second lighting and framing check before queueing (GDD 5).</summary>
-        void UpdatePreCheck()
-        {
-            preCheckT += Time.unscaledDeltaTime;
-            if (Save.settings.useWebcam)
-            {
-                float b = WebcamFeed.Brightness();
-                if (b < 0f) { lightOk = false; lightMsg = Loc.T("precheck.camera_unavailable"); }
-                else if (b < 0.18f) { lightOk = false; lightMsg = Loc.T("precheck.too_dark", Mathf.RoundToInt(b * 100f)); }
-                else if (b > 0.92f) { lightOk = false; lightMsg = Loc.T("precheck.too_bright", Mathf.RoundToInt(b * 100f)); }
-                else { lightOk = true; lightMsg = Loc.T("precheck.good", Mathf.RoundToInt(b * 100f)); }
-            }
-            else { lightOk = true; lightMsg = Loc.T("precheck.simulated_feed"); }
-
-            var f = menuTracker.Source.Current;
-            bool inFrame = f.confidence >= 0.6f;
-            foreach (var p in f.p) inFrame &= p.x > 0.03f && p.x < 0.97f && p.y > 0.03f && p.y < 0.97f;
-            frameOk = inFrame;
-            frameMsg = inFrame ? Loc.T("precheck.upper_body_ok") : Loc.T("precheck.step_back");
-
-            if (preCheckT >= 5.6f && lightOk && frameOk && wipeStart < 0f) LaunchMatch();
+            LaunchMatch();
         }
 
         void QuitGame()
@@ -1121,8 +1081,6 @@ namespace ChibiClash
                 var c = ch;
                 loadSteps.Add(new LoadStep { label = Loc.T("loading.fighter", c.Name), run = () => { CharacterArt.Preload(c); return 1f; } });
             }
-            if (Save.settings.useWebcam)
-                loadSteps.Add(new LoadStep { label = Loc.T("loading.pose_model"), run = () => { if (ContentPacks.IsReady(ContentPacks.PosePack)) MoveNetPoseSource.Shared.EnsureLoaded(); return 1f; } });   // web: the model downloads in the background (prefetch)
             loadIndex = 0;
             loadFrac = 0f;
             loadShown = 0f;
@@ -1324,7 +1282,6 @@ namespace ChibiClash
                 case Page.Collection: CollectionView(); break;
                 case Page.Settings: SettingsView(); break;
                 case Page.Select: SelectView(); break;
-                case Page.PreCheck: PreCheckView(); break;
                 case Page.Rooms: RoomsView(); break;
                 case Page.Room: RoomView(); break;
                 case Page.QuickMatch: QuickMatchView(); break;
@@ -1346,55 +1303,8 @@ namespace ChibiClash
             Gui.Alpha = 1f;
         }
 
-        // ---------------------------------------------------------------- PRE-MATCH CHECK
-
-        void PreCheckView()
-        {
-            Backdrop();
-            float k = Gui.EaseOut(Since / 0.35f);
-            Gui.Display(new Rect(40f, 24f, 700f, 70f), Loc.T("precheck.title"), 56, Gui.Paper, TextAnchor.MiddleLeft);
-            Gui.Text(new Rect(44f, 88f, 700f, 22f), VersusCaption() + "  ·  " + StageBuilder.NameText(Mathf.Clamp(pending.stage, 0, StageBuilder.Names.Length - 1)).ToUpper(), 14, Gui.Gold, TextAnchor.MiddleLeft);
-
-            Gui.Alpha = k;
-            var feed = new Rect(W * 0.5f - 420f, 130f, 440f, 340f);
-            bool ok = lightOk && frameOk;
-            var state = preCheckT < 5f ? Gui.Gold : ok ? Gui.Green : Gui.Red;
-            Gui.CvPanel(feed, menuTracker, state, Save.settings.useWebcam, Loc.T("precheck.title"));
-
-            var p = new Rect(feed.xMax + 20f, 130f, 380f, 340f);
-            Gui.Box(p, state);
-            float x = p.x + 20f, w = p.width - 40f;
-            Gui.Display(new Rect(x, p.y + 14f, w, 34f), preCheckT < 5f ? Loc.T("precheck.checking", Mathf.CeilToInt(5f - preCheckT)) : ok ? Loc.T("precheck.all_passed") : Loc.T("precheck.failed"), 28, state, TextAnchor.MiddleLeft, 0.18f);
-            Gui.Meter(new Rect(x, p.y + 56f, w, 10f), preCheckT / 5f, state, 20);
-            Check(x, p.y + 80f, w, Loc.T("precheck.lighting"), lightOk, lightMsg);
-            Check(x, p.y + 140f, w, Loc.T("precheck.framing"), frameOk, frameMsg);
-            bool postureOk = menuTracker.PostureLive && menuTracker.Posture >= 0.6f;   // camera only: the simulator is always upright
-            Check(x, p.y + 200f, w, Loc.T("precheck.posture"), postureOk,
-                  !menuTracker.PostureLive ? Loc.T("precheck.posture_no_camera") : postureOk ? Loc.T("precheck.upright") : Loc.T("precheck.sit_up"));
-
-            if (preCheckT >= 5f && !ok)
-            {
-                Gui.PreferNext();
-                if (Gui.Button(new Rect(x, p.yMax - 60f, 160f, 44f), Loc.T("common.retry"), Gui.Gold, 16)) preCheckT = 0f;
-                if (Gui.Button(new Rect(x + 180f, p.yMax - 60f, 160f, 44f), Loc.T("precheck.play_anyway"), Gui.P1, 14)) LaunchMatch();
-            }
-            if (Gui.Button(new Rect(W * 0.5f - 90f, 500f, 180f, 48f), Loc.T("common.back"), Gui.Steel, 16)) { UiSound.Back(); Go(Page.Select); }
-            Gui.Text(new Rect(0f, 560f, W, 40f), Loc.T("precheck.ranked_note"), 13, Gui.Muted, TextAnchor.MiddleCenter, false);
-            Gui.Alpha = 1f;
-            Gui.HintBar(Loc.T("precheck.hint"), Gui.Key("SPACE", "A"), Loc.T("hint.select"), Gui.Key("ESC", "B"), Loc.T("common.back"));
-        }
-
-        void Check(float x, float y, float w, string label, bool ok, string msg)
-        {
-            Gui.Skew(new Rect(x, y + 5f, 16f, 16f), preCheckT < 5f && !ok ? Gui.Gold : ok ? Gui.Green : Gui.Red, 0.3f);
-            Gui.Text(new Rect(x + 28f, y, w - 28f, 26f), label, 17, Gui.Paper, TextAnchor.MiddleLeft);
-            Gui.Text(new Rect(x + 28f, y + 26f, w - 28f, 22f), msg, 12, Gui.Muted, TextAnchor.MiddleLeft, false);
-        }
-
         void OnDestroy()
         {
-            MoveNetPoseSource.Shared.Dispose();
-            WebcamFeed.SetEnabled(false);
             Time.timeScale = 1f;
         }
     }

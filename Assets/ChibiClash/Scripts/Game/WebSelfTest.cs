@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using ChibiClash.Netcode;
-using Unity.InferenceEngine;
 using Unity.Services.Lobbies;
 using Unity.Services.Relay;
 using UnityEngine;
@@ -17,10 +16,9 @@ namespace ChibiClash
     /// site that way and waits for the <c>[SelfTest] PASS</c> line.
     /// <para>
     /// Why this is allowed in a release build: every step only READS something the game reads in normal use (loads an asset
-    /// from a content pack, asks the name server for its public counters, lists one lobby, lists Relay regions, runs the
-    /// pose model once on a blank image). It never writes a save or PlayerPrefs of its own, claims no name, creates or joins
+    /// from a content pack, asks the name server for its public counters, lists one lobby, lists Relay regions). It never writes a save or PlayerPrefs of its own, claims no name, creates or joins
     /// no lobby or Relay allocation, sends no invite and touches no UI or page. Its purpose is to prove that managed-code
-    /// stripping, Wasm 2023 and the content packs did not break online play or the camera on the web, which no EditMode
+    /// stripping, Wasm 2023 and the content packs did not break online play on the web, which no EditMode
     /// test can see. The one shared side effect is the anonymous Unity Services sign-in, which the game itself performs
     /// at the menu (ChibiNameRegistry.JoinOncePerLaunch); this class reuses that path and adds nothing to it.
     /// </para>
@@ -94,7 +92,6 @@ namespace ChibiClash
                 if (clips.Length == 0) throw new Exception("no AudioClip in Audio/Sfx");
                 return Task.CompletedTask;
             });
-            await Step("pack-pose-model", () => Require(ContentPacks.Load<ModelAsset>("Models/movenet_lightning"), "Models/movenet_lightning"));
 
             // A player whose saved age does not allow online play (under 13) never signs in, not even through this test
             // link (security review 2026-12-03). A fresh profile with no age yet (the CI smoke test) still runs it.
@@ -138,7 +135,6 @@ namespace ChibiClash
                     if (regions == null || regions.Count == 0) throw new Exception("no Relay regions");
                 });
             }
-            await Step("pose-inference", RunPoseInference);
 
             if (failed.Count == 0) Debug.Log("[SelfTest] PASS " + checks + " checks in " + total.ElapsedMilliseconds + " ms");
             else Debug.Log("[SelfTest] FAIL " + string.Join(", ", failed));
@@ -164,35 +160,6 @@ namespace ChibiClash
         {
             if (asset == null) throw new Exception(key + " did not load");
             return Task.CompletedTask;
-        }
-
-        /// <summary>Same load as MoveNetPoseSource.EnsureLoaded, then ONE inference on a blank 192x192 input (no webcam).</summary>
-        static async Task RunPoseInference()
-        {
-            var asset = ContentPacks.Load<ModelAsset>("Models/movenet_lightning");
-            if (asset == null) throw new Exception("pose model not loaded");
-            Worker worker = null;
-            Tensor<int> input = null;
-            try
-            {
-                var model = ModelLoader.Load(asset);
-                var backend = SystemInfo.supportsComputeShaders ? BackendType.GPUCompute : BackendType.CPU;
-                worker = new Worker(model, backend);
-                input = new Tensor<int>(new TensorShape(1, 192, 192, 3));   // zero-filled: a black image
-                worker.Schedule(input);
-                var output = worker.PeekOutput() as Tensor<float>;
-                if (output == null) throw new Exception("model output is not a float tensor");
-                output.ReadbackRequest();
-                await Poll(() => output.IsReadbackRequestDone(), ServiceTimeoutSeconds, "inference readback");
-                var values = output.DownloadToArray();
-                if (values == null || values.Length != 17 * 3) throw new Exception("unexpected output length " + (values == null ? -1 : values.Length));
-                foreach (float v in values) if (float.IsNaN(v)) throw new Exception("output contains NaN");
-            }
-            finally
-            {
-                worker?.Dispose();
-                input?.Dispose();
-            }
         }
 
         static async Task Poll(Func<bool> done, float timeoutSeconds, string what)

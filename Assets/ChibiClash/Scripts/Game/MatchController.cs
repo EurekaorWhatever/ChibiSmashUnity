@@ -99,9 +99,7 @@ namespace ChibiClash
 
             bool cpu = Config.cpu[i];
             FighterInput input = cpu ? new CpuInput(Config.training ? 0 : Config.difficulty) : (FighterInput)new HumanInput(i);
-            var sim = new SimulatedPoseSource((cpu ? "CPU" : "P" + (i + 1)) + " simulated", () => input.SimulatedGesture, () => input.Slouching);
-            // Player 1 uses the real camera when it's on and the pose model is running; everyone else uses the simulator.
-            IPoseSource pose = cpu ? (IPoseSource)sim : new AutoPoseSource(i, sim, () => GM.Save.settings.useWebcam);
+            IPoseSource pose = new SimulatedPoseSource((cpu ? "CPU" : "P" + (i + 1)) + " simulated", () => input.SimulatedGesture);
             var def = ClassDef.Get(Config.cls[i]);
             f.Init(this, i, def, Config.passive[i], GM.Save.Equipped(def.type), input, new GestureTracker(pose), cpu,
                    WeaponDef.Get(def.type, Config.weapon[i]));
@@ -156,7 +154,6 @@ namespace ChibiClash
                 Vector2 p = f.transform.position;
                 if (Mathf.Abs(p.x) > Stage.blastX || p.y < Stage.killY || p.y > Stage.ceilingY)
                     f.RingOut(Stage.respawn);
-                if (!f.IsCpu) f.Gestures.SamplePosture(Time.deltaTime);
             }
         }
 
@@ -201,7 +198,7 @@ namespace ChibiClash
             Shake(0.3f);
         }
 
-        /// <summary>Gacha currency is earned only by playing: wins, PvE, quests and good posture (GDD 4.3).</summary>
+        /// <summary>Gacha currency is earned only by playing: wins, PvE and quests (GDD 4.3).</summary>
         void AwardRewards()
         {
             if (Config.training) return;
@@ -214,14 +211,8 @@ namespace ChibiClash
             RewardLog.Add(Loc.T(Config.pve ? (won ? "rewards.pve_victory" : "rewards.pve_match") : won ? "rewards.victory" : "rewards.match_played", matchCoins));
             s.coins += matchCoins;
 
-            float posture = me.Gestures.PostureAverage;
-            int postureCoins = Mathf.RoundToInt(posture * 30f);
-            RewardLog.Add(Loc.T("rewards.posture", Mathf.RoundToInt(posture * 100f), postureCoins));
-            s.coins += postureCoins;
-
             if (won) s.Progress("win", 1, RewardLog);
             if (won && Config.pve) s.Progress("pve", 1, RewardLog);
-            if (posture >= 0.8f) s.Progress("posture", 1, RewardLog);
             s.Progress("combo", me.CombosLanded, RewardLog);
             s.Progress("ult", me.UltsUsed, RewardLog);
             s.Progress("parry", me.Parries, RewardLog);

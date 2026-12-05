@@ -18,7 +18,7 @@ namespace ChibiClash
         Swapped,
         /// <summary>Bound; the other player had it and got the old key.</summary>
         SwappedOtherPlayer,
-        /// <summary>Refused: the key is read directly by the game (pose keys, posture toggle).</summary>
+        /// <summary>Refused: the key is read directly by the game (pose keys).</summary>
         Reserved,
         /// <summary>No profile is loaded.</summary>
         NoProfile,
@@ -217,12 +217,13 @@ namespace ChibiClash
         }
 
         /// <summary>
-        /// Keys FighterInput reads directly for both players: the pose keys (P1 1/2/3, P2 8/9/0 and numpad 7/8/9) and the
-        /// posture toggles (P1 P, P2 -). Binding one would fire two things at once, so <see cref="Set"/> refuses it.
+        /// Keys FighterInput reads directly for both players: the pose keys (P1 1/2/3, P2 8/9/0 and numpad 7/8/9).
+        /// Binding one would fire two things at once, so <see cref="Set"/> refuses it. (P and - were the camera-era
+        /// posture toggles; they became bindable when the camera was removed 2026-12-06.)
         /// </summary>
-        static readonly string[] Reserved = { "Digit1", "Digit2", "Digit3", "Digit8", "Digit9", "Digit0", "Numpad7", "Numpad8", "Numpad9", "P", "Minus" };
+        static readonly string[] Reserved = { "Digit1", "Digit2", "Digit3", "Digit8", "Digit9", "Digit0", "Numpad7", "Numpad8", "Numpad9" };
 
-        /// <summary>A key the game reads directly (pose keys, posture toggle), never bindable.</summary>
+        /// <summary>A key the game reads directly (pose keys), never bindable.</summary>
         public static bool IsReserved(string binding) => binding != null && Array.IndexOf(Reserved, binding) >= 0;
 
         public static string Label(int player, BindAction a) => BindingLabel(Get(player, a));

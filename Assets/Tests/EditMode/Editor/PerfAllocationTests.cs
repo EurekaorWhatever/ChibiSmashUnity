@@ -26,7 +26,7 @@ namespace ChibiClash.Tests
         public void TelemetryPush_AfterTheFirstSample_DoesNotAllocate()
         {
             var v = new TelemetryValidator();
-            var f = SimulatedPoseSource.Template(Gesture.None, false);
+            var f = SimulatedPoseSource.Template(Gesture.None);
             v.Push(f, 1f / 60f);                                        // first sample sets up the previous-frame buffer
             Assert.That(() => v.Push(f, 1f / 60f), Is.Not.AllocatingGCMemory());
         }
@@ -34,10 +34,10 @@ namespace ChibiClash.Tests
         [Test]
         public void TemplateCached_DoesNotAllocate_AndMatchesTemplate()
         {
-            SimulatedPoseSource.TemplateCached(Gesture.RaiseHands, true);  // warm-up
-            Assert.That(() => { SimulatedPoseSource.TemplateCached(Gesture.RaiseHands, true); }, Is.Not.AllocatingGCMemory());
-            var a = SimulatedPoseSource.TemplateCached(Gesture.PunchForward, false);
-            var b = SimulatedPoseSource.Template(Gesture.PunchForward, false);
+            SimulatedPoseSource.TemplateCached(Gesture.RaiseHands);  // warm-up
+            Assert.That(() => { SimulatedPoseSource.TemplateCached(Gesture.RaiseHands); }, Is.Not.AllocatingGCMemory());
+            var a = SimulatedPoseSource.TemplateCached(Gesture.PunchForward);
+            var b = SimulatedPoseSource.Template(Gesture.PunchForward);
             CollectionAssert.AreEqual(b.p, a.p, "the cached template has the same joints");
         }
 
@@ -47,7 +47,7 @@ namespace ChibiClash.Tests
             Gesture g = Gesture.RaiseHands;
             var src = new SimulatedPoseSource("test", () => g);
             for (int t = 0; t < 120; t++) src.Tick(1f / 60f);
-            var goal = SimulatedPoseSource.Template(Gesture.RaiseHands, false);
+            var goal = SimulatedPoseSource.Template(Gesture.RaiseHands);
             Assert.Less((src.Current.p[PoseFrame.LWrist] - goal.p[PoseFrame.LWrist]).magnitude, 0.02f, "behaviour unchanged");
         }
     }

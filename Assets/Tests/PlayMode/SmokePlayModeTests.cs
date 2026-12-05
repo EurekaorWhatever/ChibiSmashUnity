@@ -50,8 +50,6 @@ namespace ChibiClash.Tests.PlayMode
             for (int i = 0; i < 600 && gm == null; i++) { yield return null; gm = Object.FindAnyObjectByType<GameManager>(); }
             Assert.IsNotNull(gm, "the boot scene creates the GameManager");
             Application.runInBackground = true;
-            gm.Save.settings.useWebcam = false;
-            WebcamFeed.SetEnabled(false);
             // A fresh machine would show the first-launch dialogs; give this in-memory profile an identity (restored after).
             // ageRecorded = true keeps this placeholder out of the player age record file (persistentDataPath).
             if (gm.Save.age <= 0) { gm.Save.age = 20; gm.Save.ageBand = (int)AgeBand.Adult; gm.Save.ageRecorded = true; }
