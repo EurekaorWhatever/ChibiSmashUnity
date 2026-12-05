@@ -215,10 +215,10 @@ namespace ChibiClash.Netcode
                                                  ChibiMatchMode mode = ChibiMatchMode.FreeForAll, int teamOf = 0,
                                                  int handshakeTimeoutTicks = ChibiHandshake.DefaultTimeoutTicks, string localName = "",
                                                  bool hazardsOff = false, IChibiPumpedTransport pump = null, IDisposable owner = null,
-                                                 string[] seatKeys = null)
+                                                 string[] seatKeys = null, bool adaptiveDelay = false)
             => new ChibiOnlineMatch(guests, players,
                 c => new ChibiGroupHandshake(c, players, myClass, myPassive, stage, seed, settings, mode, teamOf,
-                                             handshakeTimeoutTicks, localName, hazardsOff, seatKeys), input, pump, owner);
+                                             handshakeTimeoutTicks, localName, hazardsOff, seatKeys, adaptiveDelay), input, pump, owner);
 
         /// <summary>Rollback settings for a match of <paramref name="players"/> (design 2.2: the star adds a hop for 3-4).</summary>
         public static ChibiRollbackSettings SettingsFor(int players)
@@ -234,10 +234,10 @@ namespace ChibiClash.Netcode
         public static ChibiOnlineMatch Host(IChibiTransport transport, IChibiInputSource input, FighterClass myClass, int myPassive,
                                             int stage, uint seed, ChibiRollbackSettings settings,
                                             int handshakeTimeoutTicks = ChibiHandshake.DefaultTimeoutTicks, string localName = "",
-                                            bool hazardsOff = false, string expectKey = null)
+                                            bool hazardsOff = false, string expectKey = null, bool adaptiveDelay = false)
             => new ChibiOnlineMatch(transport,
                 c => ChibiHandshake.ForHost(c, myClass, myPassive, stage, seed, settings, handshakeTimeoutTicks, localName,
-                                            hazardsOff, expectKey), input);
+                                            hazardsOff, expectKey, adaptiveDelay), input);
 
         /// <summary>Joiner side (sim player 1).</summary>
         /// <example><code>var m = ChibiOnlineMatch.Join(transport, input, FighterClass.Magic, 1);</code></example>

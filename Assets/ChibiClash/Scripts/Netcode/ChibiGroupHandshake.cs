@@ -30,7 +30,10 @@ namespace ChibiClash.Netcode
         readonly ChibiMatchMode _mode;
         readonly bool _hazardsOff;
         readonly uint _seed;
-        readonly ChibiRollbackSettings _settings;
+        ChibiRollbackSettings _settings;
+        readonly bool _adaptiveDelay;
+        readonly ChibiDelayPicker[] _delay = new ChibiDelayPicker[ChibiSimState.MaxFighters];   // by connection
+        int _allHelloTick = -1;
         readonly bool[] _hello = new bool[ChibiSimState.MaxFighters];
         readonly bool[] _ready = new bool[ChibiSimState.MaxFighters];
         readonly FighterClass[] _class = new FighterClass[ChibiSimState.MaxFighters];
@@ -78,8 +81,10 @@ namespace ChibiClash.Netcode
         public ChibiGroupHandshake(IChibiTransport[] controls, int players, FighterClass myClass, int myPassive, int stage,
                                    uint seed, ChibiRollbackSettings settings, ChibiMatchMode mode = ChibiMatchMode.FreeForAll,
                                    int teamOf = 0, int timeoutTicks = ChibiHandshake.DefaultTimeoutTicks, string localName = "",
-                                   bool hazardsOff = false, string[] seatKeys = null)
+                                   bool hazardsOff = false, string[] seatKeys = null, bool adaptiveDelay = false)
         {
+            _adaptiveDelay = adaptiveDelay;
+            for (int i = 0; i < _delay.Length; i++) _delay[i] = new ChibiDelayPicker();
             // SEC-003: in a room each seat's published key; a Hello is accepted only for an untaken seat whose key matches.
             if (seatKeys != null)
             {
@@ -110,6 +115,16 @@ namespace ChibiClash.Netcode
         {
             Handle();
             if (State != ChibiHandshakeState.Negotiating) return;
+            if (!_configured && _allHelloTick >= 0)
+            {
+                // Protocol 8: every seat said Hello; ping them all, then configure with the slowest link's delay.
+                int waited = _ticks - _allHelloTick;
+                bool full = true;
+                for (int g = 1; g < _players; g++) full &= _delay[g].Full;
+                if (full || waited >= ChibiDelayPicker.MaxProbeTicks) Configure();
+                else if (waited % ChibiDelayPicker.PingTicks == 0)
+                    for (int g = 1; g < _players; g++) if (!_delay[g].Full) SendPing(g);
+            }
             if (_configured && _ticks % ChibiHandshake.ResendTicks == 0)
                 for (int g = 1; g < _players; g++) if (!_ready[g]) { SendStart(g); SendRoster(g); }
             if (++_ticks > _timeoutTicks) State = ChibiHandshakeState.TimedOut;
@@ -169,6 +184,9 @@ namespace ChibiClash.Netcode
                     _names[seat] = m.ReceivedName();
                     TryConfigure();
                     break;
+                case ChibiControlType.Pong:
+                    if (!_configured && _allHelloTick >= 0) _delay[g].Add((_ticks - m.Stamp) & 0xFFFF);
+                    break;
                 case ChibiControlType.Ready:
                     if (!_configured) return;
                     if (m.MatchHash != _hash) { if (State == ChibiHandshakeState.Negotiating) Reject(g, ChibiRejectReason.ContentMismatch); return; }
@@ -192,6 +210,29 @@ namespace ChibiClash.Netcode
         void TryConfigure()
         {
             for (int g = 1; g < _players; g++) if (!_hello[g]) return;
+            if (_adaptiveDelay)
+            {
+                if (_allHelloTick < 0)
+                {
+                    _allHelloTick = _ticks;
+                    for (int g = 1; g < _players; g++) SendPing(g);
+                }
+                return;   // Tick configures once the probe is done
+            }
+            Configure();
+        }
+
+        void SendPing(int g)
+        {
+            _out.Type = ChibiControlType.Ping;
+            _out.Stamp = _ticks & 0xFFFF;
+            Send(g);
+        }
+
+        void Configure()
+        {
+            if (_adaptiveDelay)
+                _settings.InputDelay = ChibiDelayPicker.PickWorst(_delay, 1, _players, _players, _settings.InputDelay, _settings.MaxPrediction);
             _cfg = new ChibiMatchConfig
             {
                 Seed = _seed, Stage = _stage, HazardsOff = _hazardsOff,

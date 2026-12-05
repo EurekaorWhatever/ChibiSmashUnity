@@ -583,11 +583,11 @@ namespace ChibiClash
                 ? Netcode.ChibiOnlineMatch.HostGroup(guests, players, input, pending.cls[0], pending.passive[0], pending.stage, seed,
                                                      Netcode.ChibiOnlineMatch.SettingsFor(players), Netcode.ChibiMatchMode.FreeForAll, 0,
                                                      Netcode.ChibiHandshake.DefaultTimeoutTicks, me, !pending.hazards,
-                                                     transport, transport, seatKeys)
+                                                     transport, transport, seatKeys, adaptiveDelay: true)
                 : isHost
                 ? Netcode.ChibiOnlineMatch.Host(transport, input, pending.cls[0], pending.passive[0], pending.stage,
                                                 seed, settings, Netcode.ChibiHandshake.DefaultTimeoutTicks, me, !pending.hazards,
-                                                seatKeys != null ? seatKeys[1] : null)
+                                                seatKeys != null ? seatKeys[1] : null, adaptiveDelay: true)
                 : Netcode.ChibiOnlineMatch.Join(transport, input, pending.cls[0], pending.passive[0], joinTimeout, me,
                                                 roomsSvc.OwnsLink ? pending.stage : -1,                  // SEC-001: the room's
                                                 roomsSvc.OwnsLink ? !pending.hazards : (bool?)null,      // agreed settings

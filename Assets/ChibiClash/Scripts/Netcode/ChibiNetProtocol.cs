@@ -137,6 +137,10 @@ namespace ChibiClash.Netcode
         Leave = 5,
         /// <summary>Host -> guest (protocol 6): every player's name by slot, tied to the match hash. Cosmetic, resent.</summary>
         Roster = 6,
+        /// <summary>Host -> guest (protocol 8): round-trip probe during the handshake; carries a 16-bit tick stamp.</summary>
+        Ping = 7,
+        /// <summary>Guest -> host (protocol 8): echo of a Ping's stamp.</summary>
+        Pong = 8,
     }
 
     /// <summary>Why a handshake was refused.</summary>
@@ -181,6 +185,8 @@ namespace ChibiClash.Netcode
         public FighterClass Class;
         public int Passive;
         public byte Reason;
+        /// <summary>Ping / Pong (protocol 8): the host's tick counter when the Ping was sent (low 16 bits), echoed back.</summary>
+        public int Stamp;
         /// <summary>
         /// Hello / Start, write side: the sender's chosen player name (cosmetic, optional, NOT part of the match hash).
         /// Only <see cref="ChibiControlCodec.NameAlphabet"/> characters are sent; anything else is dropped.
@@ -227,6 +233,7 @@ namespace ChibiClash.Netcode
     ///           (protocol 6: 2-4 players; seats at or above playerCount are written as 0; protocol 7: 5-bit class, 30 max)
     ///   Roster: 32 matchHash, 2 playerCount - 1, then one [name] per slot (protocol 6)
     ///   Ready : 32 matchHash
+    ///   Ping / Pong : 16 stamp (protocol 8: adaptive input delay, ChibiDelayPicker)
     ///   Reject/Leave : 8 reason
     ///   [name] (optional trailer, cosmetic): 5 length (0..24), then 6 bits per character, an index into
     ///          NameAlphabet. A datagram that ends before the trailer means "no name" (older builds), so adding
@@ -324,6 +331,10 @@ namespace ChibiClash.Netcode
                 case ChibiControlType.Ready:
                     b.Write(m.MatchHash, 32);
                     break;
+                case ChibiControlType.Ping:
+                case ChibiControlType.Pong:
+                    b.Write((uint)m.Stamp & 0xFFFF, 16);
+                    break;
                 case ChibiControlType.Roster:
                     b.Write(m.MatchHash, 32);
                     if (m.RosterCount < 2 || m.RosterCount > ChibiSimState.MaxFighters)
@@ -386,6 +397,10 @@ namespace ChibiClash.Netcode
                     break;
                 case ChibiControlType.Ready:
                     m.MatchHash = b.Read(32);
+                    break;
+                case ChibiControlType.Ping:
+                case ChibiControlType.Pong:
+                    m.Stamp = (int)b.Read(16);
                     break;
                 case ChibiControlType.Roster:
                     m.MatchHash = b.Read(32);
@@ -485,6 +500,13 @@ namespace ChibiClash.Netcode
         readonly bool _hazardsOff;
         readonly uint _seed;
         bool _haveJoiner;
+        /// <summary>Protocol 8: measure the joiner's round trip before Start and pick the input delay from it.</summary>
+        bool _adaptiveDelay;
+        bool _probing;
+        int _probeStart;
+        readonly ChibiDelayPicker _delay = new ChibiDelayPicker();
+        /// <summary>Host: median round trip to the joiner in ticks, as measured by the Ping probe (-1 = not measured).</summary>
+        public int MeasuredRttTicks => _delay.MedianRtt;
 
         // joiner side
         readonly FighterClass _myClass;
@@ -542,11 +564,14 @@ namespace ChibiClash.Netcode
         /// <param name="expectKey">SEC-003: the seat key the room's guest published (<see cref="ChibiRoomRules.SeatKey"/>); a
         /// Hello whose secret does not hash to it is refused. null = no seat binding (quick match, LAN). SEC-006: any non-null
         /// value binds the seat, so "" or a malformed key (the guest published none) refuses every Hello.</param>
+        /// <param name="adaptiveDelay">Protocol 8: ping the joiner first and choose the input delay from the round trip
+        /// (<see cref="ChibiDelayPicker"/>); <paramref name="settings"/>.InputDelay is the fallback when nothing comes back.</param>
         public static ChibiHandshake ForHost(IChibiTransport control, FighterClass myClass, int myPassive, int stage, uint seed,
                                              ChibiRollbackSettings settings, int timeoutTicks = DefaultTimeoutTicks,
-                                             string localName = "", bool hazardsOff = false, string expectKey = null)
+                                             string localName = "", bool hazardsOff = false, string expectKey = null,
+                                             bool adaptiveDelay = false)
             => new ChibiHandshake(true, control, myClass, myPassive, stage, seed, settings, timeoutTicks, localName, hazardsOff)
-               { _bindSeat = expectKey != null, _expectKey = ChibiRoomRules.CleanSeatKey(expectKey) };
+               { _bindSeat = expectKey != null, _expectKey = ChibiRoomRules.CleanSeatKey(expectKey), _adaptiveDelay = adaptiveDelay };
 
         /// <summary>Joiner (sim player 1): sends its fighter, accepts the host's config if it hashes the same locally.</summary>
         /// <example><code>var hs = ChibiHandshake.ForJoiner(mux.Control, FighterClass.Magic, 1);</code></example>
@@ -589,7 +614,13 @@ namespace ChibiClash.Netcode
         {
             Handle();
             if (State != ChibiHandshakeState.Negotiating) return;
-            if (_ticks % ResendTicks == 0)
+            if (_probing)
+            {
+                int waited = _ticks - _probeStart;
+                if (_delay.Full || waited >= ChibiDelayPicker.MaxProbeTicks) FinishProbe();
+                else if (waited % ChibiDelayPicker.PingTicks == 0) SendPing();
+            }
+            else if (_ticks % ResendTicks == 0)
             {
                 if (!_isHost) SendHello();
                 else if (_haveJoiner) SendStart();
@@ -630,6 +661,7 @@ namespace ChibiClash.Netcode
             {
                 case ChibiControlType.Hello:
                     if (State != ChibiHandshakeState.Negotiating) return;   // late duplicate
+                    if (_probing) return;                                    // already measuring this joiner
                     if (m.Protocol != ChibiPacketCodec.ProtocolVersion) { Reject(ChibiRejectReason.ProtocolMismatch); return; }
                     if (m.Rules != ChibiMatchConfig.RulesVersion) { Reject(ChibiRejectReason.RulesMismatch); return; }
                     if (!ChibiControlCodec.ValidClass(m.Class)) { Reject(ChibiRejectReason.InvalidConfig); return; }
@@ -642,11 +674,22 @@ namespace ChibiClash.Netcode
                         Stage = _stage, Intro = true,   // online matches always play the 2.2 s intro, never training (rules v16)
                         HazardsOff = _hazardsOff,      // rules v21: the host decides (ST-5), sent in Start
                     };
-                    _hash = ChibiControlCodec.MatchHash(_cfg, _settings);
-                    _haveJoiner = true;
                     PeerName = m.ReceivedName();
                     _names[1] = PeerName;
+                    if (_adaptiveDelay && !_haveJoiner)
+                    {
+                        // Protocol 8: measure the link first; Start follows in FinishProbe with the chosen delay.
+                        _probing = true;
+                        _probeStart = _ticks;
+                        SendPing();
+                        break;
+                    }
+                    _hash = ChibiControlCodec.MatchHash(_cfg, _settings);
+                    _haveJoiner = true;
                     SendStart();
+                    break;
+                case ChibiControlType.Pong:
+                    if (_probing) _delay.Add((_ticks - m.Stamp) & 0xFFFF);
                     break;
                 case ChibiControlType.Ready:
                     if (State != ChibiHandshakeState.Negotiating || !_haveJoiner) return;
@@ -659,12 +702,33 @@ namespace ChibiClash.Netcode
             }
         }
 
+        void FinishProbe()
+        {
+            _probing = false;
+            _settings.InputDelay = _delay.Pick(2, _settings.InputDelay, _settings.MaxPrediction);
+            _hash = ChibiControlCodec.MatchHash(_cfg, _settings);
+            _haveJoiner = true;
+            SendStart();
+        }
+
+        void SendPing()
+        {
+            _out.Type = ChibiControlType.Ping;
+            _out.Stamp = _ticks & 0xFFFF;
+            Send();
+        }
+
         // ------------------------------------------------------------------ joiner
 
         void OnJoinerMessage(ChibiControlMessage m)
         {
             switch (m.Type)
             {
+                case ChibiControlType.Ping:
+                    _out.Type = ChibiControlType.Pong;   // answer at once: the host times the round trip
+                    _out.Stamp = m.Stamp;
+                    Send();
+                    break;
                 case ChibiControlType.Start:
                     if (State == ChibiHandshakeState.Agreed)
                     {

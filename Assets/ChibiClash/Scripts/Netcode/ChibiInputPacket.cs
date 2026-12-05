@@ -223,8 +223,10 @@ namespace ChibiClash.Netcode
         /// acks and the host's leave frames; Start carries player count, mode, teams, 4 seats and the receiver's slot; new
         /// Roster control message with every player's name.
         /// 7: fighter class is 5 bits in Hello / Start (roster capacity 30, FighterClasses.Capacity).
+        /// 8: Ping / Pong control messages; the host measures each guest's round trip in the handshake and picks the input
+        /// delay from it (ChibiDelayPicker, adaptive input delay).
         /// </summary>
-        public const int ProtocolVersion = 7;
+        public const int ProtocolVersion = 8;
         /// <summary>
         /// Capacity of every send/receive BitBuffer. Worst case is 1670 bits = 209 bytes (4 full blocks); 216 stays under
         /// the mux's <see cref="ChibiChannelMux.MaxDatagram"/> (256) and far below Relay's 1400-byte limit.
