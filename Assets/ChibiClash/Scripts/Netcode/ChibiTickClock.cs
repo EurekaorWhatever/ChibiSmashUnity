@@ -35,11 +35,36 @@ namespace ChibiClash.Netcode
         /// </summary>
         public const int MaxTicksPerRenderFrame = 5;
 
+        /// <summary>
+        /// Online catch-up limit (smoothness pass 2026-12-06): when a hitch fills the 5-tick budget, keep up to this
+        /// many ticks of backlog to run over the next render frames instead of dropping it. Dropping leaves an
+        /// online peer permanently behind in real time, which then makes the OTHER peer stall at MaxPrediction.
+        /// 0 = drop (offline behaviour). Anything above the cap is still dropped; averaged time sync absorbs the rest.
+        /// </summary>
+        public readonly int MaxBacklogTicks;
+
         float _acc;
+
+        /// <summary>Offline clock: a hitch drops its backlog.</summary>
+        public ChibiTickClock() : this(0) { }
+
+        /// <summary>Clock that carries up to <paramref name="maxBacklogTicks"/> ticks over a hitch (online: 15).</summary>
+        /// <example><code>var clock = new ChibiTickClock(ChibiTickClock.OnlineBacklogTicks);</code></example>
+        public ChibiTickClock(int maxBacklogTicks) { MaxBacklogTicks = Math.Max(0, maxBacklogTicks); }
+
+        /// <summary>Backlog kept by online clocks (a quarter second at 60 Hz).</summary>
+        public const int OnlineBacklogTicks = 15;
+
+        void AfterBudget(float step)
+        {
+            if (MaxBacklogTicks == 0) { _acc = 0f; return; }   // offline: slow down rather than spiral
+            float cap = step * MaxBacklogTicks;
+            if (_acc > cap) _acc = cap;                          // online: catch up over the next frames
+        }
 
         /// <summary>Fraction of the next nominal tick that has already elapsed, for render interpolation.</summary>
         /// <example><code>float a = clock.RenderAlpha; pos = Lerp(prev, cur, a);</code></example>
-        public float RenderAlpha => _acc / TickSeconds;
+        public float RenderAlpha => Math.Min(1f, _acc / TickSeconds);
 
         /// <summary>Clear the accumulated time (call when a match starts).</summary>
         /// <example><code>clock.Reset();</code></example>
@@ -66,7 +91,7 @@ namespace ChibiClash.Netcode
                 ran++;
                 step = TickSeconds * dilation();
             }
-            if (ran == MaxTicksPerRenderFrame) _acc = 0f;   // hitch: drop the backlog instead of spiralling
+            if (ran == MaxTicksPerRenderFrame) AfterBudget(step);   // hitch: drop (offline) or cap (online) the backlog
             return ran;
         }
 
@@ -105,7 +130,7 @@ namespace ChibiClash.Netcode
                 _acc -= step;
                 ran++;
             }
-            if (ran == MaxTicksPerRenderFrame) _acc = 0f;
+            if (ran == MaxTicksPerRenderFrame) AfterBudget(step);
             return ran;
         }
     }

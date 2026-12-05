@@ -549,7 +549,7 @@ namespace ChibiClash.Netcode
     /// </summary>
     public sealed class ChibiOnlineMatchRunner : MonoBehaviour, IChibiSimFeed, IChibiRollbackFeed
     {
-        readonly ChibiTickClock _clock = new ChibiTickClock();
+        readonly ChibiTickClock _clock = new ChibiTickClock(ChibiTickClock.OnlineBacklogTicks);
         IChibiInputSource _input;
         Func<float> _dilation;
         Action _tick;

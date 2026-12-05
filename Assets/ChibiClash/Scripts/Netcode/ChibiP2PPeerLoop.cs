@@ -233,6 +233,7 @@ namespace ChibiClash.Netcode
         /// <summary>Smoothed round trip in ticks, x8 fixed point (divide by 8). -1 until the first sample.</summary>
         public int RttTicksX8 { get; private set; } = -1;
         public float TimeDilation { get; private set; } = 1f;
+        readonly ChibiTimeSync _timeSync = new ChibiTimeSync();
 
         public ChibiSimState State => _state;
         public int Frame => _frame;
@@ -592,16 +593,23 @@ namespace ChibiClash.Netcode
         void SendPackets()
         {
             int localAdv = LocalFrameAdvantage;
-            int lead = 0;
+            int ahead = 0, behind = 0;
             for (int l = 0; l < _players; l++)
             {
                 if (_links[l] == null) continue;
-                // Both peers estimate "how far ahead am I of what I see of you". The difference is twice the true lead.
-                int ld = (localAdv - _remoteAdv[l]) / 2;
-                if (_inputs.LeftAt(l) == RollbackInputBuffer.Never && ld > lead) lead = ld;
+                // Both peers estimate "how far ahead am I of what I see of you". The difference is twice the true lead
+                // (kept x2 here so half-frame leads are not rounded away before averaging).
+                int ld2 = localAdv - _remoteAdv[l];
+                if (_inputs.LeftAt(l) == RollbackInputBuffer.Never)
+                {
+                    if (ld2 > ahead) ahead = ld2;
+                    if (ld2 < behind) behind = ld2;
+                }
                 SendTo(l, localAdv);
             }
-            TimeDilation = 1f + Math.Min(4, Math.Max(0, lead)) * 0.02f;
+            // Ahead of anyone: slow down for the slowest peer. Otherwise speed up toward the leader (two-sided sync).
+            _timeSync.Add(ahead > 0 ? ahead : behind);
+            TimeDilation = _timeSync.Dilation;
         }
 
         void SendTo(int link, int localAdv)
@@ -826,7 +834,7 @@ namespace ChibiClash.Netcode
 
         IChibiInputSource _source;
         IChibiTransport _transport;
-        readonly ChibiTickClock _clock = new ChibiTickClock();
+        readonly ChibiTickClock _clock = new ChibiTickClock(ChibiTickClock.OnlineBacklogTicks);
         Func<float> _dilation;   // cached once in Begin so Update allocates nothing
         Action _tick;
 
